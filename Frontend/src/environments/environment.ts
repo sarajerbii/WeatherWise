@@ -1,0 +1,24 @@
+import { EnvironmentConfig } from './environment.model';
+
+export const environment: EnvironmentConfig = {
+  production: false,
+  demoMode: false,
+  gatewayUrl: 'http://localhost:8080',
+  keycloak: {
+    issuer: 'http://localhost:8180/realms/weatherwise',
+    clientId: 'weatherwise-frontend',
+    realm: 'weatherwise',
+    redirectUri: typeof window !== 'undefined' ? `${window.location.origin}/auth/callback` : 'http://localhost:4200/auth/callback',
+    postLogoutRedirectUri: typeof window !== 'undefined' ? window.location.origin : 'http://localhost:4200',
+    scope: 'openid profile email roles',
+  },
+  apiRoutes: {
+    weather: '/api/weather',
+    forecast: '/api/forecast',
+    alerts: '/api/alerts',
+    cities: '/api/cities',
+    preferences: '/api/preferences',
+    trips: '/api/trips',
+    insights: '/api/insights',
+  },
+};
