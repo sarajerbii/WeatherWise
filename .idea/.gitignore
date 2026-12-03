@@ -1,8 +1,17 @@
 # Default ignored files
 /shelf/
 /workspace.xml
+<<<<<<< HEAD
+# Markdown personal settings
+/markdown.xml
 # Editor-based HTTP Client requests
 /httpRequests/
+# Ignored default folder with query files
+/queries/
+=======
+# Editor-based HTTP Client requests
+/httpRequests/
+>>>>>>> e9eec1cda79f5d92cf3adafe50e74917decfa686
 # Datasource local storage ignored files
 /dataSources/
 /dataSources.local.xml

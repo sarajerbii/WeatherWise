@@ -2,6 +2,68 @@ server:
   port: 8083
 
 spring:
+<<<<<<< HEAD
+
+  application:
+    name: weather-alert-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/alert_db
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: true
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    properties:
+      mail.smtp.connectiontimeout: 3000
+      mail.smtp.timeout: 3000
+      mail.smtp.writetimeout: 3000
+
+# ---------- Eureka ----------
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+    register-with-eureka: true
+    fetch-registry: true
+    healthcheck:
+      enabled: true
+  instance:
+    prefer-ip-address: true
+
+# ---------- Actuator ----------
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+  health:
+    mail:
+      enabled: false
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: weather-alert-service
+    version: 1.0.0
+    description: Microservice de gestion des alertes meteo
+    team: WeatherWise
+
+app:
+  mail:
+    from: alerts@weatherwise.local
+    default-recipient: demo@weatherwise.local
+  alert:
+    expiration-hours: 24
+=======
   application:
     name: weather-alert-service
   datasource:
@@ -12,3 +74,4 @@ spring:
     hibernate:
       ddl-auto: update
     show-sql: true
+>>>>>>> e9eec1cda79f5d92cf3adafe50e74917decfa686
