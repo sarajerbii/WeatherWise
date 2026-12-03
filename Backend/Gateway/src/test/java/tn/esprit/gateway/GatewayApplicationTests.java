@@ -23,7 +23,7 @@ class GatewayApplicationTests {
                 .extracting(RouteProperties::getId)
                 .containsExactly(
                         "weather-data-service",
-                        "forecast-service",
+                        "air-quality-service",
                         "weather-alert-service",
                         "city-favorites-service",
                         "user-preferences-service",
