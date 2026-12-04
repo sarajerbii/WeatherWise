@@ -19,6 +19,19 @@ spring:
       mail.smtp.connectiontimeout: 3000
       mail.smtp.timeout: 3000
       mail.smtp.writetimeout: 3000
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+
+# ---------- RabbitMQ (evenements alert.triggered / alert.resolved) ----------
+weatherwise:
+  rabbitmq:
+    exchange: ${WEATHERWISE_RABBITMQ_EXCHANGE:weatherwise.events}
+    routing-key:
+      alert-triggered: alert.triggered
+      alert-resolved: alert.resolved
 
 # ---------- Eureka ----------
 eureka:

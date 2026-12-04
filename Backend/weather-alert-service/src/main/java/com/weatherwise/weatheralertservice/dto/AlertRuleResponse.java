@@ -16,12 +16,13 @@ public record AlertRuleResponse(
         Severity severity,
         Boolean active,
         String cityName,
+        Long cityId,
         String notificationEmail,
         LocalDateTime createdAt
 ) {
     public static AlertRuleResponse from(AlertRule r) {
         return new AlertRuleResponse(r.getId(), r.getName(), r.getParameter(), r.getOperator(),
-                r.getThreshold(), r.getSeverity(), r.getActive(), r.getCityName(),
+                r.getThreshold(), r.getSeverity(), r.getActive(), r.getCityName(), r.getCityId(),
                 r.getNotificationEmail(), r.getCreatedAt());
     }
 }

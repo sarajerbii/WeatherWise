@@ -47,6 +47,10 @@ public class AlertRule {
     @Column(name = "city_name", nullable = false)
     private String cityName;
 
+    // identifiant de la ville cote City-Favorites-Service : echange par cityId, pas de cle etrangere
+    @Column(name = "city_id")
+    private Long cityId;
+
     // e-mail du destinataire des notifications (sera lu dans le JWT Keycloak plus tard)
     @Column(name = "notification_email")
     private String notificationEmail;

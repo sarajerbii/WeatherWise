@@ -64,6 +64,7 @@ public class AlertRuleService {
         rule.setThreshold(r.threshold());
         rule.setSeverity(r.severity());
         rule.setCityName(r.cityName());
+        rule.setCityId(r.cityId());
         rule.setNotificationEmail(r.notificationEmail());
         rule.setActive(r.active() == null || r.active());
     }

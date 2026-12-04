@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { CloudSun, Pencil, Star, Trash2 } from 'lucide-angular';
+import { AlertTriangle, CloudSun, Pencil, Star, Trash2 } from 'lucide-angular';
 import { LucideAngularModule } from 'lucide-angular';
 import { NotificationToastService } from '../../core/services/notification-toast.service';
 import { WeatherThemeService } from '../../core/services/weather-theme.service';
@@ -99,6 +99,24 @@ import { resolveWeatherTheme } from '../../shared/utils/weather-theme';
                   </div>
                 </div>
 
+                @if (fav.activeAlert; as alert) {
+                  <div
+                    class="mt-3 flex items-center gap-2 rounded-xl border px-3 py-2 text-xs"
+                    [class]="
+                      alert.severity === 'CRITICAL'
+                        ? 'border-rose-300/40 bg-rose-500/30 text-rose-100'
+                        : alert.severity === 'WARNING'
+                          ? 'border-amber-300/40 bg-amber-500/30 text-amber-100'
+                          : 'border-sky-300/40 bg-sky-500/30 text-sky-100'
+                    "
+                    [title]="alert.message"
+                  >
+                    <lucide-icon [img]="AlertIcon" class="h-4 w-4 shrink-0"></lucide-icon>
+                    <span class="shrink-0 font-bold uppercase tracking-wide">{{ alert.severity }}</span>
+                    <span class="truncate">{{ alert.message }}</span>
+                  </div>
+                }
+
                 @if (obs) {
                   <div class="mt-4 flex items-center justify-between border-t border-white/20 pt-3">
                     <div>
@@ -154,6 +172,7 @@ export class FavoritesComponent implements OnInit {
   readonly TrashIcon = Trash2;
   readonly EditIcon = Pencil;
   readonly CloudSunIcon = CloudSun;
+  readonly AlertIcon = AlertTriangle;
 
   ngOnInit(): void {
     this.loadFavorites();

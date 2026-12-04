@@ -1,3 +1,5 @@
+import { Severity } from './enums';
+
 export interface City {
   id: number;
   name: string;
@@ -7,11 +9,20 @@ export interface City {
   timezone: string;
 }
 
+/** Alerte meteo active sur la ville, recopie de city_alert_status (city-favorites-service). */
+export interface ActiveAlert {
+  alertId: number;
+  severity: Severity;
+  message: string;
+  expiresAt?: string; // LocalDateTime ISO-8601
+}
+
 export interface FavoriteCity {
   id: number;
   addedAt: string; // LocalDateTime ISO-8601
   alias?: string;
   city: City;
+  activeAlert?: ActiveAlert | null;
 }
 
 export interface AddFavoriteRequest {

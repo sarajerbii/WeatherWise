@@ -6,10 +6,12 @@ import com.weatherwise.weatheralertservice.enums.AlertStatus;
 import com.weatherwise.weatheralertservice.exception.ConflictException;
 import com.weatherwise.weatheralertservice.exception.ForbiddenException;
 import com.weatherwise.weatheralertservice.exception.ResourceNotFoundException;
+import com.weatherwise.weatheralertservice.event.AlertEvent;
 import com.weatherwise.weatheralertservice.model.WeatherAlert;
 import com.weatherwise.weatheralertservice.repository.AlertNotificationRepository;
 import com.weatherwise.weatheralertservice.repository.WeatherAlertRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +23,7 @@ public class AlertQueryService {
 
     private final WeatherAlertRepository alertRepository;
     private final AlertNotificationRepository notificationRepository;
+    private final ApplicationEventPublisher events;
 
     @Transactional(readOnly = true)
     public List<WeatherAlertResponse> findMine(String userId, AlertStatus status) {
@@ -50,7 +53,10 @@ public class AlertQueryService {
             throw new ConflictException("Alert is already " + alert.getStatus());
         }
         alert.setStatus(newStatus);
-        return WeatherAlertResponse.from(alertRepository.save(alert));
+        WeatherAlert saved = alertRepository.save(alert);
+        events.publishEvent(new AlertEvent(AlertEvent.Type.RESOLVED, saved.getId(),
+                saved.getRule().getCityId(), saved.getSeverity().name(), saved.getMessage(), saved.getExpiresAt()));
+        return WeatherAlertResponse.from(saved);
     }
 
     @Transactional(readOnly = true)

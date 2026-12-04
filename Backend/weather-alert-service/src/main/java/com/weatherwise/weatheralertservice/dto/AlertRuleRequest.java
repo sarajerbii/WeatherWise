@@ -14,6 +14,7 @@ public record AlertRuleRequest(
         @NotNull(message = "threshold is required") Double threshold,
         @NotNull(message = "severity is required") Severity severity,
         @NotBlank(message = "cityName is required") String cityName,
+        Long cityId,
         @Email(message = "notificationEmail must be a valid e-mail") String notificationEmail,
         Boolean active
 ) {}

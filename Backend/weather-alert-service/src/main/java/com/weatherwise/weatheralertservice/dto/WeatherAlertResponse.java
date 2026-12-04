@@ -12,6 +12,7 @@ public record WeatherAlertResponse(
         Long ruleId,
         String ruleName,
         String cityName,
+        Long cityId,
         WeatherParameter parameter,
         Double measuredValue,
         Severity severity,
@@ -22,7 +23,7 @@ public record WeatherAlertResponse(
 ) {
     public static WeatherAlertResponse from(WeatherAlert a) {
         return new WeatherAlertResponse(a.getId(), a.getRule().getId(), a.getRule().getName(),
-                a.getRule().getCityName(), a.getRule().getParameter(), a.getMeasuredValue(),
+                a.getRule().getCityName(), a.getRule().getCityId(), a.getRule().getParameter(), a.getMeasuredValue(),
                 a.getSeverity(), a.getStatus(), a.getMessage(), a.getTriggeredAt(), a.getExpiresAt());
     }
 }

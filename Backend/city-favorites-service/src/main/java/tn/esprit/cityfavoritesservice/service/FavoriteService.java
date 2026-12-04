@@ -7,6 +7,7 @@ import tn.esprit.cityfavoritesservice.dto.FavoriteAliasRequest;
 import tn.esprit.cityfavoritesservice.dto.FavoriteRequest;
 import tn.esprit.cityfavoritesservice.dto.FavoriteResponse;
 import tn.esprit.cityfavoritesservice.entity.City;
+import tn.esprit.cityfavoritesservice.entity.CityAlertStatus;
 import tn.esprit.cityfavoritesservice.entity.FavoriteCity;
 import tn.esprit.cityfavoritesservice.event.FavoriteAddedEvent;
 import tn.esprit.cityfavoritesservice.exception.ConflictException;
@@ -15,6 +16,7 @@ import tn.esprit.cityfavoritesservice.repository.CityRepository;
 import tn.esprit.cityfavoritesservice.repository.FavoriteCityRepository;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -23,19 +25,27 @@ public class FavoriteService {
 
     private final FavoriteCityRepository favoriteRepository;
     private final CityRepository cityRepository;
+    private final CityAlertStatusService alertStatusService;
     private final ApplicationEventPublisher eventPublisher;
 
     public FavoriteService(FavoriteCityRepository favoriteRepository,
                            CityRepository cityRepository,
+                           CityAlertStatusService alertStatusService,
                            ApplicationEventPublisher eventPublisher) {
         this.favoriteRepository = favoriteRepository;
         this.cityRepository = cityRepository;
+        this.alertStatusService = alertStatusService;
         this.eventPublisher = eventPublisher;
     }
 
     public List<FavoriteResponse> list(String userId) {
-        return favoriteRepository.findByUserIdOrderByAddedAtDesc(userId)
-                .stream().map(FavoriteResponse::from).toList();
+        List<FavoriteCity> favorites = favoriteRepository.findByUserIdOrderByAddedAtDesc(userId);
+        // une seule requete pour toutes les alertes actives des villes en favori
+        Map<Long, CityAlertStatus> alerts = alertStatusService.findActiveByCityIds(
+                favorites.stream().map(f -> f.getCity().getId()).toList());
+        return favorites.stream()
+                .map(f -> FavoriteResponse.from(f, alerts.get(f.getCity().getId())))
+                .toList();
     }
 
     @Transactional
@@ -54,14 +64,15 @@ public class FavoriteService {
                 city.getLatitude(),
                 city.getLongitude()
         ));
-        return FavoriteResponse.from(saved);
+        return FavoriteResponse.from(saved, alertStatusService.findActiveForCity(city.getId()));
     }
 
     @Transactional
     public FavoriteResponse updateAlias(String userId, Long favoriteId, FavoriteAliasRequest req) {
         FavoriteCity favorite = getOwnedOrThrow(userId, favoriteId);
         favorite.setAlias(req.alias());
-        return FavoriteResponse.from(favoriteRepository.saveAndFlush(favorite));
+        FavoriteCity saved = favoriteRepository.saveAndFlush(favorite);
+        return FavoriteResponse.from(saved, alertStatusService.findActiveForCity(saved.getCity().getId()));
     }
 
     @Transactional

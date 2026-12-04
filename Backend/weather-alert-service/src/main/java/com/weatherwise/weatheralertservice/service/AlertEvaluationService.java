@@ -4,6 +4,7 @@ import com.weatherwise.weatheralertservice.dto.EvaluateRequest;
 import com.weatherwise.weatheralertservice.dto.EvaluateResponse;
 import com.weatherwise.weatheralertservice.dto.WeatherAlertResponse;
 import com.weatherwise.weatheralertservice.enums.AlertStatus;
+import com.weatherwise.weatheralertservice.event.AlertEvent;
 import com.weatherwise.weatheralertservice.event.AlertTriggeredEvent;
 import com.weatherwise.weatheralertservice.model.AlertRule;
 import com.weatherwise.weatheralertservice.model.WeatherAlert;
@@ -72,6 +73,8 @@ public class AlertEvaluationService {
                     ? defaultRecipient : rule.getNotificationEmail();
             String subject = "[WeatherWise] " + rule.getSeverity() + " - " + rule.getName();
             events.publishEvent(new AlertTriggeredEvent(alert.getId(), recipient, subject, alert.getMessage()));
+            events.publishEvent(new AlertEvent(AlertEvent.Type.TRIGGERED, alert.getId(), rule.getCityId(),
+                    alert.getSeverity().name(), alert.getMessage(), alert.getExpiresAt()));
 
             triggered.add(WeatherAlertResponse.from(alert));
         }
