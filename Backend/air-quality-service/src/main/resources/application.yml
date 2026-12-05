@@ -6,7 +6,12 @@ spring:
     name: air-quality-service
   data:
     mongodb:
-      uri: mongodb://localhost:27017/air_quality_db
+      uri: mongodb://localhost:27017/air_quality_db?serverSelectionTimeoutMS=2000
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
 
 eureka:
   client:
@@ -15,7 +20,7 @@ eureka:
     register-with-eureka: true
     fetch-registry: true
     healthcheck:
-      enabled: true          # Eureka reçoit le vrai statut de /health
+      enabled: true
   instance:
     prefer-ip-address: true
 
@@ -37,3 +42,7 @@ info:
     version: 1.0.0
     description: Microservice de gestion de la qualité de l'air
     team: WeatherWise
+
+# Nom du City & Favorites-Service dans Eureka (à confirmer avec Aziz)
+city-service:
+  url: http://city-favorites-service
