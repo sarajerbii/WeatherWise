@@ -3,6 +3,8 @@ package tn.esprit.cityfavoritesservice.controller;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import tn.esprit.cityfavoritesservice.dto.FavoriteAliasRequest;
@@ -15,15 +17,11 @@ import java.util.List;
 
 /**
  * Favoris de l'utilisateur connecté.
- *
- * TEMPORAIRE : l'identifiant utilisateur est lu dans l'en-tête X-User-Id, tant que Keycloak n'est pas intégré.
- * Une fois la sécurité en place, il sera lu dans le JWT (claim "sub") et non plus envoyé par le client.
+ * L'identifiant vient du JWT Keycloak (claim "sub") ; les roles sont controles par SecurityConfig.
  */
 @RestController
 @RequestMapping("/api/cities/favorites")
 public class FavoriteController {
-
-    private static final String USER_HEADER = "X-User-Id";
 
     private final FavoriteService favoriteService;
 
@@ -32,29 +30,29 @@ public class FavoriteController {
     }
 
     @GetMapping
-    public List<FavoriteResponse> list(@RequestHeader(USER_HEADER) String userId) {
-        return favoriteService.list(userId);
+    public List<FavoriteResponse> list(@AuthenticationPrincipal Jwt jwt) {
+        return favoriteService.list(jwt.getSubject());
     }
 
     @PostMapping
-    public ResponseEntity<FavoriteResponse> add(@RequestHeader(USER_HEADER) String userId,
+    public ResponseEntity<FavoriteResponse> add(@AuthenticationPrincipal Jwt jwt,
                                                 @Valid @RequestBody FavoriteRequest request) {
-        FavoriteResponse created = favoriteService.add(userId, request);
+        FavoriteResponse created = favoriteService.add(jwt.getSubject(), request);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(created.id()).toUri();
         return ResponseEntity.created(location).body(created);
     }
 
     @PutMapping("/{id}")
-    public FavoriteResponse updateAlias(@RequestHeader(USER_HEADER) String userId,
+    public FavoriteResponse updateAlias(@AuthenticationPrincipal Jwt jwt,
                                         @PathVariable Long id,
                                         @Valid @RequestBody FavoriteAliasRequest request) {
-        return favoriteService.updateAlias(userId, id, request);
+        return favoriteService.updateAlias(jwt.getSubject(), id, request);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void remove(@RequestHeader(USER_HEADER) String userId, @PathVariable Long id) {
-        favoriteService.remove(userId, id);
+    public void remove(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        favoriteService.remove(jwt.getSubject(), id);
     }
 }

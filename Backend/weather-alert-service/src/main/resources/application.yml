@@ -24,6 +24,12 @@ spring:
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USERNAME:guest}
     password: ${RABBITMQ_PASSWORD:guest}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/weatherwise}
+          jwk-set-uri: ${KEYCLOAK_JWKS_URI:http://localhost:8180/realms/weatherwise/protocol/openid-connect/certs}
 
 # ---------- RabbitMQ (evenements alert.triggered / alert.resolved) ----------
 weatherwise:

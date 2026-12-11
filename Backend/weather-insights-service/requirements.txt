@@ -1,0 +1,7 @@
+Django>=5.2,<6.1
+djangorestframework>=3.16,<4
+PyMySQL>=1.1
+py-eureka-client>=0.13,<0.14
+PyJWT[crypto]>=2.9
+python-dotenv>=1.0
+gunicorn>=23; sys_platform != "win32"

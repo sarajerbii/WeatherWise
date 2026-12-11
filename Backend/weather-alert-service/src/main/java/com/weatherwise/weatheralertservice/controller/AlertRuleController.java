@@ -6,11 +6,13 @@ import com.weatherwise.weatheralertservice.service.AlertRuleService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/** CRUD des regles d'alerte. L'utilisateur vient de l'en-tete X-User-Id (sera le "sub" du JWT Keycloak). */
+/** CRUD des regles d'alerte. L'utilisateur vient du JWT Keycloak (claim "sub"). */
 @RestController
 @RequestMapping("/api/alerts/rules")
 @RequiredArgsConstructor
@@ -21,33 +23,32 @@ public class AlertRuleController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public AlertRuleResponse create(@Valid @RequestBody AlertRuleRequest request,
-                                    @RequestHeader(value = "X-User-Id", defaultValue = "demo-user") String userId) {
-        return service.create(request, userId);
+                                    @AuthenticationPrincipal Jwt jwt) {
+        return service.create(request, jwt.getSubject());
     }
 
     @GetMapping
-    public List<AlertRuleResponse> findAll(
-            @RequestHeader(value = "X-User-Id", defaultValue = "demo-user") String userId) {
-        return service.findAll(userId);
+    public List<AlertRuleResponse> findAll(@AuthenticationPrincipal Jwt jwt) {
+        return service.findAll(jwt.getSubject());
     }
 
     @GetMapping("/{id}")
     public AlertRuleResponse findById(@PathVariable Long id,
-                                      @RequestHeader(value = "X-User-Id", defaultValue = "demo-user") String userId) {
-        return service.findById(id, userId);
+                                      @AuthenticationPrincipal Jwt jwt) {
+        return service.findById(id, jwt.getSubject());
     }
 
     @PutMapping("/{id}")
     public AlertRuleResponse update(@PathVariable Long id,
                                     @Valid @RequestBody AlertRuleRequest request,
-                                    @RequestHeader(value = "X-User-Id", defaultValue = "demo-user") String userId) {
-        return service.update(id, request, userId);
+                                    @AuthenticationPrincipal Jwt jwt) {
+        return service.update(id, request, jwt.getSubject());
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id,
-                       @RequestHeader(value = "X-User-Id", defaultValue = "demo-user") String userId) {
-        service.delete(id, userId);
+                       @AuthenticationPrincipal Jwt jwt) {
+        service.delete(id, jwt.getSubject());
     }
 }
