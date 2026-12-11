@@ -5,16 +5,31 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import tn.esprit.weatherdataservice.dto.WeatherObservationRequest;
+
 import tn.esprit.weatherdataservice.exception.ResourceNotFoundException;
 import tn.esprit.weatherdataservice.model.WeatherObservation;
 import tn.esprit.weatherdataservice.repository.WeatherObservationRepository;
+import tn.esprit.weatherdataservice.producer.WeatherUpdatedProducer;
 @Service
 public class WeatherObservationService {
     private final WeatherObservationRepository repo;
+    private final WeatherUpdatedProducer weatherUpdatedProducer;
 
-    public WeatherObservationService(WeatherObservationRepository repo) { this.repo = repo; }
 
-    public WeatherObservation create(WeatherObservationRequest r) { return repo.save(toDoc(null, r)); }
+
+    public WeatherObservationService(WeatherObservationRepository repo,
+                                     WeatherUpdatedProducer weatherUpdatedProducer) {   // ← modifié
+        this.repo = repo;
+        this.weatherUpdatedProducer = weatherUpdatedProducer;
+    }
+
+    public WeatherObservation create(WeatherObservationRequest r) {
+        WeatherObservation saved = repo.save(toDoc(null, r));
+        weatherUpdatedProducer.publishObservation(saved);  // asynchrone : ne retarde pas la réponse REST
+        return saved;
+    }
+
+    // get / search / update / delete / toDoc : inchangés
 
     public WeatherObservation get(String id) {
         return repo.findById(id).orElseThrow(
