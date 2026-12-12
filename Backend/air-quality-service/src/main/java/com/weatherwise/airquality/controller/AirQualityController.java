@@ -118,8 +118,10 @@ public class AirQualityController {
     public AirQualityObservation refresh(
             @Parameter(description = "Identifiant de la ville") @PathVariable Long cityId,
             @Parameter(description = "Latitude (ex: 36.8065 pour Tunis)") @RequestParam double latitude,
-            @Parameter(description = "Longitude (ex: 10.1815 pour Tunis)") @RequestParam double longitude) {
-        return service.refreshFromExternalApi(cityId, latitude, longitude);
+            @Parameter(description = "Longitude (ex: 10.1815 pour Tunis)") @RequestParam double longitude,
+            @Parameter(description = "Nom de la ville (facultatif, utile pour les alertes)")
+            @RequestParam(required = false) String cityName) {
+        return service.refreshFromExternalApi(cityId, cityName, latitude, longitude);
     }
 
     // POST /api/air-quality/city/1/refresh-auto  (sans latitude ni longitude)

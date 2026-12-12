@@ -12,6 +12,13 @@ spring:
     port: 5672
     username: guest
     password: guest
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 2000ms
 
 eureka:
   client:
@@ -46,3 +53,9 @@ info:
 # Nom du City & Favorites-Service dans Eureka (à confirmer avec Aziz)
 city-service:
   url: http://city-favorites-service
+  app:
+    scheduler:
+      air-quality:
+        enabled: true
+        initial-delay-ms: 60000
+        fixed-delay-ms: 1800000

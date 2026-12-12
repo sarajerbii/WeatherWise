@@ -11,11 +11,12 @@ import org.springframework.web.client.RestTemplate;
 // CLIENT SYNCHRONE : j'appelle le City & Favorites-Service et j'attends sa réponse
 @Component
 public class CityClient {
-    @Value("${city-service.url:http://city-favorites-service}") String cityServiceUrl;
+
     private final RestTemplate restTemplate;
+    private final String cityServiceUrl;
 
     public CityClient(RestTemplate restTemplate,
-                      @Value("${city-service.url}") String cityServiceUrl) {
+                      @Value("${city-service.url:http://city-favorites-service}") String cityServiceUrl) {
         this.restTemplate = restTemplate;
         this.cityServiceUrl = cityServiceUrl;
     }

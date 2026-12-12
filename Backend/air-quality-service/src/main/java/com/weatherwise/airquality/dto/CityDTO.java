@@ -2,8 +2,8 @@ package com.weatherwise.airquality.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
-// Les champs de la ville renvoyés par le City & Favorites-Service
-// (les autres champs du JSON sont ignorés)
+// Correspond à la réponse GET /api/cities/{id} du City & Favorites-Service
+// (id, name, country, latitude, longitude, timezone) - les champs inutiles sont ignorés
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record CityDTO(
         Long id,

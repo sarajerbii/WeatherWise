@@ -9,9 +9,10 @@ import com.weatherwise.airquality.entity.AirQualityObservation;
 import com.weatherwise.airquality.entity.AqiCategory;
 import com.weatherwise.airquality.entity.Pollutant;
 import com.weatherwise.airquality.entity.PollutantType;
+import com.weatherwise.airquality.event.AirQualityEvent;
 import com.weatherwise.airquality.exception.ExternalApiException;
 import com.weatherwise.airquality.exception.ResourceNotFoundException;
-import com.weatherwise.airquality.producer.AirQualityProducer;
+import com.weatherwise.airquality.producer.AirQualityEventPublisher;
 import com.weatherwise.airquality.repository.AirQualityRepository;
 import org.springframework.stereotype.Service;
 
@@ -19,25 +20,26 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class AirQualityService {
 
-    private static final int SEUIL_ALERTE = 100;   // AQI au-dessus duquel on prévient
+    private static final int SEUIL_ALERTE = 100;   // AQI au-dessus duquel on publie un événement
 
     private final AirQualityRepository repository;
     private final OpenMeteoClient openMeteoClient;
     private final CityClient cityClient;
-    private final AirQualityProducer producer;
+    private final AirQualityEventPublisher publisher;
 
     public AirQualityService(AirQualityRepository repository,
                              OpenMeteoClient openMeteoClient,
                              CityClient cityClient,
-                             AirQualityProducer producer) {
+                             AirQualityEventPublisher publisher) {
         this.repository = repository;
         this.openMeteoClient = openMeteoClient;
         this.cityClient = cityClient;
-        this.producer = producer;
+        this.publisher = publisher;
     }
 
     // ================== CRUD ==================
@@ -45,7 +47,7 @@ public class AirQualityService {
     public AirQualityObservation create(AirQualityObservation observation) {
         observation.setId(null);
         AirQualityObservation saved = repository.save(observation);
-        notifierSiAirDegrade(saved);          // ASYNCHRONE : je publie si l'air est mauvais
+        publierSiAirDegrade(saved);           // ASYNCHRONE : je publie si l'air est mauvais
         return saved;
     }
 
@@ -91,12 +93,18 @@ public class AirQualityService {
 
     // ================== Appel de l'API externe ==================
 
+    // Version sans nom de ville (ex : POST /refresh avec seulement les coordonnées)
     public AirQualityObservation refreshFromExternalApi(Long cityId, double latitude, double longitude) {
+        return refreshFromExternalApi(cityId, null, latitude, longitude);
+    }
+
+    public AirQualityObservation refreshFromExternalApi(Long cityId, String cityName, double latitude, double longitude) {
         try {
             JsonNode current = openMeteoClient.getCurrentAirQuality(latitude, longitude);
 
             AirQualityObservation observation = new AirQualityObservation();
             observation.setCityId(cityId);
+            observation.setCityName(cityName);
             observation.setSource("Open-Meteo");
             observation.setObservedAt(LocalDateTime.parse(current.get("time").asText()));
 
@@ -121,11 +129,11 @@ public class AirQualityService {
             observation.setAirQualityIndex(index);
 
             AirQualityObservation saved = repository.save(observation);
-            notifierSiAirDegrade(saved);      // ASYNCHRONE : je publie si l'air est mauvais
+            publierSiAirDegrade(saved);       // ASYNCHRONE : je publie si l'air est mauvais
             return saved;
 
         } catch (ExternalApiException e) {
-            // Mode dégradé : on renvoie la dernière mesure (sans republier d'alerte)
+            // Mode dégradé : on renvoie la dernière mesure (sans republier d'événement)
             Optional<AirQualityObservation> last = repository.findFirstByCityIdOrderByObservedAtDesc(cityId);
             if (last.isPresent()) {
                 return last.get();
@@ -137,25 +145,30 @@ public class AirQualityService {
     // SYNCHRONE : je demande les coordonnées au City-Service, puis je récupère la qualité de l'air
     public AirQualityObservation refreshForCity(Long cityId) {
         CityDTO city = cityClient.getCity(cityId);
-        return refreshFromExternalApi(cityId, city.latitude(), city.longitude());
+        return refreshFromExternalApi(cityId, city.name(), city.latitude(), city.longitude());
     }
 
-    // ================== Notification asynchrone (RabbitMQ) ==================
+    // ================== Publication asynchrone (RabbitMQ) ==================
 
-    private void notifierSiAirDegrade(AirQualityObservation obs) {
+    private void publierSiAirDegrade(AirQualityObservation obs) {
         AirQualityIndex index = obs.getAirQualityIndex();
-        if (index == null || index.getAqiValue() == null) {
+        if (index == null || index.getAqiValue() == null || index.getAqiValue() <= SEUIL_ALERTE) {
             return;
         }
-        if (index.getAqiValue() > SEUIL_ALERTE) {
-            String message = "Alerte qualité de l'air : ville " + obs.getCityId()
-                    + ", AQI " + index.getAqiValue() + " (" + index.getCategory() + ")";
-            try {
-                producer.envoyerAlerte(message);
-            } catch (Exception e) {
-                // RabbitMQ arrêté : le CRUD doit continuer à fonctionner
-                System.out.println("RabbitMQ indisponible, alerte non envoyée : " + e.getMessage());
-            }
+        AirQualityEvent event = new AirQualityEvent(
+                UUID.randomUUID().toString(),
+                obs.getCityId(),
+                obs.getCityName(),
+                index.getAqiValue(),
+                index.getCategory() != null ? index.getCategory().name() : null,
+                index.getDominantPollutant() != null ? index.getDominantPollutant().name() : null,
+                obs.getObservedAt() != null ? obs.getObservedAt().toString() : null
+        );
+        try {
+            publisher.publishDegraded(event);
+        } catch (Exception e) {
+            // RabbitMQ arrêté : le CRUD doit continuer à fonctionner
+            System.out.println("RabbitMQ indisponible, événement non publié : " + e.getMessage());
         }
     }
 
