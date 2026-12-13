@@ -18,6 +18,8 @@ public class AirQualityObservation {
     @NotNull
     private Long cityId;          // identifiant de la ville (vient du service City)
 
+    private String cityName;      // nom de la ville (facultatif) : sert aux alertes
+
     @NotNull
     private LocalDateTime observedAt;
 
@@ -47,6 +49,14 @@ public class AirQualityObservation {
 
     public void setCityId(Long cityId) {
         this.cityId = cityId;
+    }
+
+    public String getCityName() {
+        return cityName;
+    }
+
+    public void setCityName(String cityName) {
+        this.cityName = cityName;
     }
 
     public LocalDateTime getObservedAt() {

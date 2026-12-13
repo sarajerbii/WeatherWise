@@ -49,6 +49,13 @@ export enum WeatherParameter {
   WIND_SPEED = 'WIND_SPEED',
   PRECIPITATION = 'PRECIPITATION',
   HUMIDITY = 'HUMIDITY',
+  AIR_QUALITY_INDEX = 'AIR_QUALITY_INDEX',
+  PM25 = 'PM25',
+  PM10 = 'PM10',
+  O3 = 'O3',
+  NO2 = 'NO2',
+  SO2 = 'SO2',
+  CO = 'CO',
 }
 
 export enum ComparisonOperator {

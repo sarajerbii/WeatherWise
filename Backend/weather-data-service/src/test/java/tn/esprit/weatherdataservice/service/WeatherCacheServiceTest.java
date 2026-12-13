@@ -24,7 +24,7 @@ import tn.esprit.weatherdataservice.repository.WeatherObservationRepository;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
-
+import tn.esprit.weatherdataservice.producer.WeatherUpdatedProducer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -47,11 +47,13 @@ class WeatherCacheServiceTest {
 
     @Mock
     private ProcessedEventRepository processedEventRepository;
+    @Mock
+    private WeatherUpdatedProducer weatherUpdatedProducer;
 
     @Test
     void cachesWeatherAndForecastsAndRecordsEventId() {
         WeatherCacheService service = new WeatherCacheService(
-                openMeteoClient, observationRepository, forecastRepository, processedEventRepository);
+                openMeteoClient, observationRepository, forecastRepository, processedEventRepository,weatherUpdatedProducer);
 
         FavoriteAddedEvent event = new FavoriteAddedEvent("evt-1", "user-1", 4L, "Paris", 48.85, 2.35);
         Instant now = Instant.parse("2026-12-03T15:00:00Z");
@@ -64,7 +66,7 @@ class WeatherCacheServiceTest {
         Forecast daily = new Forecast(
                 null, 4L, new ForecastPeriod(now, now.plusSeconds(86400), Granularity.DAILY),
                 7.0, 13.0, 20.0, 0.5, 14.0, "Partiellement nuageux");
-
+        when(observationRepository.save(obs)).thenReturn(obs);
         when(processedEventRepository.existsById("evt-1")).thenReturn(false);
         when(openMeteoClient.fetchWeatherAndForecasts(4L, 48.85, 2.35))
                 .thenReturn(new FetchedWeatherData(obs, List.of(hourly), List.of(daily)));
@@ -79,12 +81,13 @@ class WeatherCacheServiceTest {
         verify(forecastRepository).saveAll(List.of(hourly));
         verify(forecastRepository).saveAll(List.of(daily));
         verify(processedEventRepository).save(any(ProcessedEvent.class));
+        verify(weatherUpdatedProducer).publishObservation(obs);
     }
 
     @Test
     void skipsAlreadyProcessedEventIdForIdempotency() {
         WeatherCacheService service = new WeatherCacheService(
-                openMeteoClient, observationRepository, forecastRepository, processedEventRepository);
+                openMeteoClient, observationRepository, forecastRepository, processedEventRepository,weatherUpdatedProducer);
 
         FavoriteAddedEvent duplicate = new FavoriteAddedEvent("evt-1", "user-1", 4L, "Paris", 48.85, 2.35);
         when(processedEventRepository.existsById("evt-1")).thenReturn(true);
@@ -92,7 +95,7 @@ class WeatherCacheServiceTest {
         boolean processed = service.cacheWeatherForFavorite(duplicate);
 
         assertThat(processed).isFalse();
-        verifyNoInteractions(openMeteoClient, observationRepository, forecastRepository);
+        verifyNoInteractions(openMeteoClient, observationRepository, forecastRepository,weatherUpdatedProducer);
         verify(processedEventRepository, never()).save(any());
     }
 

@@ -47,7 +47,7 @@ public class AlertRule {
     @Column(name = "city_name", nullable = false)
     private String cityName;
 
-    // identifiant de la ville cote City-Favorites-Service : echange par cityId, pas de cle etrangere
+    // identifiant optionnel de la ville (utilise par le scheduler pour appeler weather-data et air-quality)
     @Column(name = "city_id")
     private Long cityId;
 

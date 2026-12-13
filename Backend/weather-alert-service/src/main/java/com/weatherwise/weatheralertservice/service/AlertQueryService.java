@@ -1,6 +1,7 @@
 package com.weatherwise.weatheralertservice.service;
 
 import com.weatherwise.weatheralertservice.dto.AlertNotificationResponse;
+import com.weatherwise.weatheralertservice.dto.InternalActiveAlertResponse;
 import com.weatherwise.weatheralertservice.dto.WeatherAlertResponse;
 import com.weatherwise.weatheralertservice.enums.AlertStatus;
 import com.weatherwise.weatheralertservice.exception.ConflictException;
@@ -15,6 +16,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -36,6 +38,17 @@ public class AlertQueryService {
     @Transactional(readOnly = true)
     public List<WeatherAlertResponse> findAll() {
         return alertRepository.findAllByOrderByTriggeredAtDesc().stream().map(WeatherAlertResponse::from).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<InternalActiveAlertResponse> findActiveForCity(String city) {
+        if (city == null || city.isBlank()) {
+            throw new IllegalArgumentException("Query parameter 'city' must not be blank");
+        }
+        return alertRepository.findActiveByCity(city.trim(), AlertStatus.ACTIVE, LocalDateTime.now())
+                .stream()
+                .map(InternalActiveAlertResponse::from)
+                .toList();
     }
 
     @Transactional(readOnly = true)

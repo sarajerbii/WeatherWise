@@ -10,5 +10,7 @@ public interface AlertRuleRepository extends JpaRepository<AlertRule, Long> {
 
     List<AlertRule> findByUserId(String userId);
 
+    List<AlertRule> findByActiveTrue();
+
     List<AlertRule> findByActiveTrueAndParameterAndCityNameIgnoreCase(WeatherParameter parameter, String cityName);
 }

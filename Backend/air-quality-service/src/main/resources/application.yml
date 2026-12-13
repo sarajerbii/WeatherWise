@@ -6,13 +6,39 @@ spring:
     name: air-quality-service
   data:
     mongodb:
-      uri: mongodb://localhost:27017/air_quality_db
+      uri: mongodb://localhost:27017/air_quality_db?serverSelectionTimeoutMS=2000
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 2000ms
   security:
     oauth2:
       resourceserver:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/weatherwise}
           jwk-set-uri: ${KEYCLOAK_JWKS_URI:http://localhost:8180/realms/weatherwise/protocol/openid-connect/certs}
+      # Client Credentials pour les appels inter-services (CityClient -> city-favorites-service)
+      client:
+        registration:
+          weatherwise-services:
+            client-id: weatherwise-services
+            client-secret: ${WEATHERWISE_SERVICES_SECRET:}
+            authorization-grant-type: client_credentials
+            scope: openid
+        provider:
+          weatherwise-services:
+            authorization-uri: ${KEYCLOAK_AUTH_URI:http://localhost:8180/realms/weatherwise/protocol/openid-connect/auth}
+            token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:8180/realms/weatherwise/protocol/openid-connect/token}
+            jwks-uri: ${KEYCLOAK_JWKS_URI:http://localhost:8180/realms/weatherwise/protocol/openid-connect/certs}
+            user-info-uri: ${KEYCLOAK_USERINFO_URI:http://localhost:8180/realms/weatherwise/protocol/openid-connect/userinfo}
 
 eureka:
   client:
@@ -21,7 +47,7 @@ eureka:
     register-with-eureka: true
     fetch-registry: true
     healthcheck:
-      enabled: true          # Eureka reçoit le vrai statut de /health
+      enabled: true
   instance:
     prefer-ip-address: true
 
@@ -43,3 +69,14 @@ info:
     version: 1.0.0
     description: Microservice de gestion de la qualité de l'air
     team: WeatherWise
+
+# Nom du City & Favorites-Service dans Eureka (à confirmer avec Aziz)
+city-service:
+  url: http://city-favorites-service
+
+app:
+  scheduler:
+    air-quality:
+      enabled: ${AQ_SCHEDULER_ENABLED:true}
+      initial-delay-ms: ${AQ_SCHEDULER_INITIAL_DELAY_MS:60000}
+      fixed-delay-ms: ${AQ_SCHEDULER_FIXED_DELAY_MS:1800000}

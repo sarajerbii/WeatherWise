@@ -1,14 +1,18 @@
 package com.weatherwise.airquality.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.weatherwise.airquality.client.CityClient;
 import com.weatherwise.airquality.client.OpenMeteoClient;
+import com.weatherwise.airquality.dto.CityDTO;
 import com.weatherwise.airquality.entity.AirQualityIndex;
 import com.weatherwise.airquality.entity.AirQualityObservation;
 import com.weatherwise.airquality.entity.AqiCategory;
 import com.weatherwise.airquality.entity.Pollutant;
 import com.weatherwise.airquality.entity.PollutantType;
+import com.weatherwise.airquality.event.AirQualityEvent;
 import com.weatherwise.airquality.exception.ExternalApiException;
 import com.weatherwise.airquality.exception.ResourceNotFoundException;
+import com.weatherwise.airquality.producer.AirQualityEventPublisher;
 import com.weatherwise.airquality.repository.AirQualityRepository;
 import org.springframework.stereotype.Service;
 
@@ -16,23 +20,35 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class AirQualityService {
 
+    private static final int SEUIL_ALERTE = 100;   // AQI au-dessus duquel on publie un événement
+
     private final AirQualityRepository repository;
     private final OpenMeteoClient openMeteoClient;
+    private final CityClient cityClient;
+    private final AirQualityEventPublisher publisher;
 
-    public AirQualityService(AirQualityRepository repository, OpenMeteoClient openMeteoClient) {
+    public AirQualityService(AirQualityRepository repository,
+                             OpenMeteoClient openMeteoClient,
+                             CityClient cityClient,
+                             AirQualityEventPublisher publisher) {
         this.repository = repository;
         this.openMeteoClient = openMeteoClient;
+        this.cityClient = cityClient;
+        this.publisher = publisher;
     }
 
-    // ================== CRUD (inchangé) ==================
+    // ================== CRUD ==================
 
     public AirQualityObservation create(AirQualityObservation observation) {
         observation.setId(null);
-        return repository.save(observation);
+        AirQualityObservation saved = repository.save(observation);
+        publierSiAirDegrade(saved);           // ASYNCHRONE : je publie si l'air est mauvais
+        return saved;
     }
 
     public List<AirQualityObservation> getAll() {
@@ -75,20 +91,23 @@ public class AirQualityService {
         repository.delete(existing);
     }
 
-    // ================== NOUVEAU : appel à l'API externe ==================
+    // ================== Appel de l'API externe ==================
 
+    // Version sans nom de ville (ex : POST /refresh avec seulement les coordonnées)
     public AirQualityObservation refreshFromExternalApi(Long cityId, double latitude, double longitude) {
+        return refreshFromExternalApi(cityId, null, latitude, longitude);
+    }
+
+    public AirQualityObservation refreshFromExternalApi(Long cityId, String cityName, double latitude, double longitude) {
         try {
-            // 1. Appeler Open-Meteo
             JsonNode current = openMeteoClient.getCurrentAirQuality(latitude, longitude);
 
-            // 2. Créer l'observation
             AirQualityObservation observation = new AirQualityObservation();
             observation.setCityId(cityId);
+            observation.setCityName(cityName);
             observation.setSource("Open-Meteo");
             observation.setObservedAt(LocalDateTime.parse(current.get("time").asText()));
 
-            // 3. Remplir la liste des polluants
             List<Pollutant> pollutants = new ArrayList<>();
             addPollutant(pollutants, PollutantType.PM2_5, current, "pm2_5");
             addPollutant(pollutants, PollutantType.PM10, current, "pm10");
@@ -98,7 +117,6 @@ public class AirQualityService {
             addPollutant(pollutants, PollutantType.CO, current, "carbon_monoxide");
             observation.setPollutants(pollutants);
 
-            // 4. Calculer l'indice AQI
             if (current.get("us_aqi") == null || current.get("us_aqi").isNull()) {
                 throw new ExternalApiException("AQI absent de la réponse Open-Meteo");
             }
@@ -110,20 +128,52 @@ public class AirQualityService {
             index.setDominantPollutant(getDominantPollutant(pollutants));
             observation.setAirQualityIndex(index);
 
-            // 5. Enregistrer dans MongoDB
-            return repository.save(observation);
+            AirQualityObservation saved = repository.save(observation);
+            publierSiAirDegrade(saved);       // ASYNCHRONE : je publie si l'air est mauvais
+            return saved;
 
         } catch (ExternalApiException e) {
-            // Mode dégradé : si l'API est en panne, on renvoie la dernière mesure enregistrée
+            // Mode dégradé : on renvoie la dernière mesure (sans republier d'événement)
             Optional<AirQualityObservation> last = repository.findFirstByCityIdOrderByObservedAtDesc(cityId);
             if (last.isPresent()) {
                 return last.get();
             }
-            throw e; // rien en base : on renvoie l'erreur 502
+            throw e;
         }
     }
 
-    // Ajoute un polluant à la liste seulement si la valeur existe dans la réponse
+    // SYNCHRONE : je demande les coordonnées au City-Service, puis je récupère la qualité de l'air
+    public AirQualityObservation refreshForCity(Long cityId) {
+        CityDTO city = cityClient.getCity(cityId);
+        return refreshFromExternalApi(cityId, city.name(), city.latitude(), city.longitude());
+    }
+
+    // ================== Publication asynchrone (RabbitMQ) ==================
+
+    private void publierSiAirDegrade(AirQualityObservation obs) {
+        AirQualityIndex index = obs.getAirQualityIndex();
+        if (index == null || index.getAqiValue() == null || index.getAqiValue() <= SEUIL_ALERTE) {
+            return;
+        }
+        AirQualityEvent event = new AirQualityEvent(
+                UUID.randomUUID().toString(),
+                obs.getCityId(),
+                obs.getCityName(),
+                index.getAqiValue(),
+                index.getCategory() != null ? index.getCategory().name() : null,
+                index.getDominantPollutant() != null ? index.getDominantPollutant().name() : null,
+                obs.getObservedAt() != null ? obs.getObservedAt().toString() : null
+        );
+        try {
+            publisher.publishDegraded(event);
+        } catch (Exception e) {
+            // RabbitMQ arrêté : le CRUD doit continuer à fonctionner
+            System.out.println("RabbitMQ indisponible, événement non publié : " + e.getMessage());
+        }
+    }
+
+    // ================== Méthodes privées ==================
+
     private void addPollutant(List<Pollutant> list, PollutantType type, JsonNode current, String field) {
         JsonNode value = current.get(field);
         if (value != null && !value.isNull()) {
@@ -131,7 +181,6 @@ public class AirQualityService {
         }
     }
 
-    // Catégorie selon la valeur de l'AQI (échelle américaine)
     private AqiCategory getCategory(int aqi) {
         if (aqi <= 50) {
             return AqiCategory.GOOD;
@@ -148,14 +197,12 @@ public class AirQualityService {
         }
     }
 
-    // Polluant dominant = celui qui dépasse le plus sa valeur de référence
     private PollutantType getDominantPollutant(List<Pollutant> pollutants) {
         PollutantType dominant = null;
         double maxRatio = 0;
 
         for (Pollutant p : pollutants) {
-            double reference = getReference(p.getType());
-            double ratio = p.getValue() / reference;
+            double ratio = p.getValue() / getReference(p.getType());
             if (ratio > maxRatio) {
                 maxRatio = ratio;
                 dominant = p.getType();
