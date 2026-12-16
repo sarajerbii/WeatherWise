@@ -3,8 +3,8 @@ package tn.esprit.gateway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.cloud.gateway.server.mvc.config.GatewayMvcProperties;
-import org.springframework.cloud.gateway.server.mvc.config.RouteProperties;
+import org.springframework.cloud.gateway.config.GatewayProperties;
+import org.springframework.cloud.gateway.route.RouteDefinition;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -14,13 +14,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 class GatewayApplicationTests {
 
     @Autowired
-    private GatewayMvcProperties gatewayMvcProperties;
+    private GatewayProperties gatewayProperties;
 
     @Test
     void contextLoads() {
-        assertThat(gatewayMvcProperties.getRoutes()).hasSize(7);
-        assertThat(gatewayMvcProperties.getRoutes())
-                .extracting(RouteProperties::getId)
+        assertThat(gatewayProperties.getRoutes()).hasSize(9);
+        assertThat(gatewayProperties.getRoutes())
+                .extracting(RouteDefinition::getId)
                 .containsExactly(
                         "weather-data-service",
                         "forecast-service",
@@ -28,9 +28,11 @@ class GatewayApplicationTests {
                         "city-favorites-service",
                         "user-preferences-service",
                         "trip-planner-service",
-                        "weather-insights-service"
+                        "weather-insights-service",
+                        "air-quality-service",
+                        "air-quality-docs"
                 );
-        assertThat(gatewayMvcProperties.getRoutes())
+        assertThat(gatewayProperties.getRoutes())
                 .filteredOn(r -> !"weather-insights-service".equals(r.getId()))
                 .allSatisfy(route -> assertThat(route.getUri().toString()).startsWith("lb://"));
     }
