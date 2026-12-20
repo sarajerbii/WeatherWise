@@ -14,7 +14,8 @@ public record UserPreferenceResponse(
         WindSpeedUnit windSpeedUnit,
         Language language,
         NotificationChannel notificationChannel,
-        boolean notificationsEnabled
+        boolean notificationsEnabled,
+        Long defaultCityId
 ) {
 
     public static UserPreferenceResponse from(UserPreference p) {
@@ -25,7 +26,8 @@ public record UserPreferenceResponse(
                 p.getWindSpeedUnit(),
                 p.getLanguage(),
                 p.getNotificationChannel(),
-                p.isNotificationsEnabled()
+                p.isNotificationsEnabled(),
+                p.getDefaultCityId()
         );
     }
 }

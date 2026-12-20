@@ -1,15 +1,22 @@
 package com.weatherwise.user_preferences_service.service;
 
+import com.weatherwise.user_preferences_service.dto.FavoriteCityResponse;
+import com.weatherwise.user_preferences_service.dto.PreferencesUpdatedEvent;
 import com.weatherwise.user_preferences_service.dto.UserPreferenceRequest;
 import com.weatherwise.user_preferences_service.dto.UserPreferenceResponse;
 import com.weatherwise.user_preferences_service.entity.UserPreference;
+import com.weatherwise.user_preferences_service.exception.CityNotInFavoritesException;
 import com.weatherwise.user_preferences_service.exception.PreferenceNotFoundException;
+import com.weatherwise.user_preferences_service.feignClient.CityFavoritesClient;
+import com.weatherwise.user_preferences_service.producer.PreferencesProducer;
 import com.weatherwise.user_preferences_service.repository.UserPreferenceRepository;
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Logique métier du CRUD des préférences.
+ * Logique métier des préférences : CRUD + communications avec les autres microservices
+ * (Feign vers City & Favorites, RabbitMQ vers Weather-Alert).
  * Chaque méthode reçoit l'identifiant Keycloak de l'utilisateur ({@code userId}).
  */
 @Service
@@ -17,9 +24,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserPreferenceService {
 
     private final UserPreferenceRepository repository;
+    private final CityFavoritesClient cityFavoritesClient;
+    private final PreferencesProducer preferencesProducer;
 
-    public UserPreferenceService(UserPreferenceRepository repository) {
+    public UserPreferenceService(UserPreferenceRepository repository,
+                                 CityFavoritesClient cityFavoritesClient,
+                                 PreferencesProducer preferencesProducer) {
         this.repository = repository;
+        this.cityFavoritesClient = cityFavoritesClient;
+        this.preferencesProducer = preferencesProducer;
     }
 
     /** READ (moi) : retourne le profil, créé avec les valeurs par défaut s'il n'existe pas encore. */
@@ -35,7 +48,10 @@ public class UserPreferenceService {
         return UserPreferenceResponse.from(preference);
     }
 
-    /** UPDATE (PUT) : remplace toutes les préférences ; crée le profil s'il n'existe pas. */
+    /**
+     * UPDATE (PUT) : remplace toutes les préférences ; crée le profil s'il n'existe pas.
+     * Asynchrone : publie « preferences.updated » (consommé par Weather-Alert-Service).
+     */
     public UserPreferenceResponse replace(String userId, UserPreferenceRequest request) {
         UserPreference preference = findOrCreate(userId);
         preference.setTemperatureUnit(request.temperatureUnit());
@@ -43,14 +59,50 @@ public class UserPreferenceService {
         preference.setLanguage(request.language());
         preference.setNotificationChannel(request.notificationChannel());
         preference.setNotificationsEnabled(request.notificationsEnabled());
-        return UserPreferenceResponse.from(repository.save(preference));
+        UserPreference saved = repository.save(preference);
+        preferencesProducer.envoyerPreferencesModifiees(PreferencesUpdatedEvent.from(saved));
+        return UserPreferenceResponse.from(saved);
     }
 
-    /** UPDATE (PATCH) : active ou coupe uniquement les notifications. */
+    /**
+     * UPDATE (PATCH) : active ou coupe uniquement les notifications.
+     * Asynchrone : publie « preferences.updated ».
+     */
     public UserPreferenceResponse updateNotifications(String userId, boolean enabled) {
         UserPreference preference = findOrCreate(userId);
         preference.setNotificationsEnabled(enabled);
+        UserPreference saved = repository.save(preference);
+        preferencesProducer.envoyerPreferencesModifiees(PreferencesUpdatedEvent.from(saved));
+        return UserPreferenceResponse.from(saved);
+    }
+
+    /**
+     * UPDATE (PATCH) : choisit la ville par défaut.
+     * Synchrone : interroge City & Favorites (Feign) pour vérifier que la ville fait partie
+     * des villes favorites de l'utilisateur avant d'enregistrer le choix (sinon 409).
+     */
+    public UserPreferenceResponse updateDefaultCity(String userId, Long cityId) {
+        List<FavoriteCityResponse> favorites = cityFavoritesClient.getMyFavorites();
+        boolean isFavorite = favorites.stream().anyMatch(favorite -> favorite.refersTo(cityId));
+        if (!isFavorite) {
+            throw new CityNotInFavoritesException(cityId);
+        }
+
+        UserPreference preference = findOrCreate(userId);
+        preference.setDefaultCityId(cityId);
         return UserPreferenceResponse.from(repository.save(preference));
+    }
+
+    /**
+     * Asynchrone : réaction à « favorite.added » (City & Favorites).
+     * La ville devient la ville par défaut seulement si l'utilisateur n'en a pas encore.
+     */
+    public void applyFavoriteAdded(String userId, Long cityId) {
+        UserPreference preference = findOrCreate(userId);
+        if (preference.getDefaultCityId() == null) {
+            preference.setDefaultCityId(cityId);
+            repository.save(preference);
+        }
     }
 
     /**

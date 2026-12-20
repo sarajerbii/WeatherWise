@@ -1,5 +1,6 @@
 package com.weatherwise.user_preferences_service.controller;
 
+import com.weatherwise.user_preferences_service.dto.DefaultCityRequest;
 import com.weatherwise.user_preferences_service.dto.NotificationToggleRequest;
 import com.weatherwise.user_preferences_service.dto.UserPreferenceRequest;
 import com.weatherwise.user_preferences_service.dto.UserPreferenceResponse;
@@ -54,6 +55,18 @@ public class UserPreferenceController {
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody NotificationToggleRequest request) {
         return service.updateNotifications(currentUserId(jwt), request.notificationsEnabled());
+    }
+
+    /**
+     * PATCH /api/preferences/me/default-city : choisir ma ville par défaut.
+     * Vérifie auprès de City & Favorites (Feign) que la ville est l'un de mes favoris.
+     * 200 · 400 · 401 · 409 (pas un favori) · 503 (City & Favorites indisponible)
+     */
+    @PatchMapping("/me/default-city")
+    public UserPreferenceResponse setDefaultCity(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody DefaultCityRequest request) {
+        return service.updateDefaultCity(currentUserId(jwt), request.defaultCityId());
     }
 
     /**

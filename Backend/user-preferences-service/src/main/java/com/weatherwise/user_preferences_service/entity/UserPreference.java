@@ -54,6 +54,10 @@ public class UserPreference {
     @Column(name = "notifications_enabled", nullable = false)
     private boolean notificationsEnabled;
 
+    /** Ville par défaut choisie par l'utilisateur (identifiant dans City & Favorites), facultative. */
+    @Column(name = "default_city_id")
+    private Long defaultCityId;
+
     protected UserPreference() {
         // requis par JPA
     }
@@ -116,5 +120,13 @@ public class UserPreference {
 
     public void setNotificationsEnabled(boolean notificationsEnabled) {
         this.notificationsEnabled = notificationsEnabled;
+    }
+
+    public Long getDefaultCityId() {
+        return defaultCityId;
+    }
+
+    public void setDefaultCityId(Long defaultCityId) {
+        this.defaultCityId = defaultCityId;
     }
 }

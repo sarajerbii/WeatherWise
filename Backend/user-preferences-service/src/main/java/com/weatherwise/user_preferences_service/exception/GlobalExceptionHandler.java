@@ -1,5 +1,7 @@
 package com.weatherwise.user_preferences_service.exception;
 
+import feign.FeignException;
+import feign.codec.DecodeException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.util.stream.Collectors;
@@ -23,6 +25,26 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleMissingIdentity(MissingUserIdentityException ex,
                                                                HttpServletRequest request) {
         return build(HttpStatus.UNAUTHORIZED, ex.getMessage(), request);
+    }
+
+    // La ville choisie n'est pas dans les favoris de l'utilisateur -> 409
+    @ExceptionHandler(CityNotInFavoritesException.class)
+    public ResponseEntity<ErrorResponse> handleCityNotInFavorites(CityNotInFavoritesException ex,
+                                                                  HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT, ex.getMessage(), request);
+    }
+
+    // City & Favorites a répondu, mais son JSON n'a pas pu être converti -> 502
+    @ExceptionHandler(DecodeException.class)
+    public ResponseEntity<ErrorResponse> handleRemoteUnreadable(DecodeException ex, HttpServletRequest request) {
+        return build(HttpStatus.BAD_GATEWAY, "Réponse illisible de City & Favorites : " + ex.getMessage(), request);
+    }
+
+    // City & Favorites arrêté, non enregistré dans Eureka, ou erreur d'appel -> 503
+    @ExceptionHandler(FeignException.class)
+    public ResponseEntity<ErrorResponse> handleRemoteUnavailable(FeignException ex, HttpServletRequest request) {
+        return build(HttpStatus.SERVICE_UNAVAILABLE,
+                "Microservice City & Favorites indisponible : " + ex.getMessage(), request);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
