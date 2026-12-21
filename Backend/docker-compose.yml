@@ -266,6 +266,36 @@ services:
       keycloak:
         condition: service_started
 
+  user-preferences-service:
+    build:
+      context: ./user-preferences-service
+      dockerfile: Dockerfile
+    container_name: weatherwise-user-preferences
+    ports:
+      - "8085:8085"
+    environment:
+      EUREKA_URL: http://eureka:8761/eureka
+      DB_URL: jdbc:mysql://mysql:3306/preferences_db?createDatabaseIfNotExist=true&serverTimezone=UTC
+      DB_USERNAME: ${PREFERENCES_DB_USER:-preferences_user}
+      DB_PASSWORD: ${PREFERENCES_DB_PASSWORD:-preferences_pass}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-weatherwise}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-weatherwise}
+      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/weatherwise
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/certs
+    networks:
+      - weatherwise-net
+    depends_on:
+      eureka:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+
   weather-insights-service:
     build:
       context: ./weather-insights-service
