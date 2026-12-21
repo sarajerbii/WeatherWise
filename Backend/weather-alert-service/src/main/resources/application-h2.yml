@@ -11,3 +11,11 @@ spring:
   h2:
     console:
       enabled: true
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: ${RABBITMQ_ENABLED:false}
+
+app:
+  rabbitmq:
+    enabled: ${RABBITMQ_ENABLED:false}

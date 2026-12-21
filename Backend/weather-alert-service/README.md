@@ -4,7 +4,7 @@ Microservice WeatherWise : règles d'alerte, détection automatique et manuelle 
 Java 17 · Spring Boot 3.4.5 · Spring Cloud 2024.0.1 (Eureka + OpenFeign + Resilience4j) · Spring AMQP (RabbitMQ) · Spring Security (OAuth2 Resource Server) · Spring Data JPA · PostgreSQL (`alert_db`) / H2 (`h2`) · port **8083**.
 
 ## Lancer (test rapide, sans PostgreSQL ni services collègues)
-Profil `h2` : base en mémoire. L'application démarre même si Keycloak, RabbitMQ, `weather-data-service` et `air-quality-service` sont arrêtés (décodage JWT paresseux, `RABBITMQ_ENABLED=false` par défaut, fallback Resilience4j).
+Profil `h2` : base en mémoire. L'application démarre même si Keycloak, RabbitMQ, `weather-data-service` et `air-quality-service` sont arrêtés (décodage JWT paresseux, RabbitMQ désactivé par défaut en profil `h2`, fallback Resilience4j).
 - IntelliJ : *Run → Edit Configurations → Active profiles : `h2`*, puis lancer `WeatherAlertServiceApplication`.
 - Ligne de commande : `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=h2"`
 
@@ -80,8 +80,8 @@ Aligné sur la topologie partagée avec `weather-data-service` et `air-quality-s
 - **Queues consommées :** `weather-alert.weather.updated.queue` (`weather.updated`) et `weather-alert.airquality.degraded.queue` (`airquality.degraded`), chacune avec sa DLQ et 3 tentatives de retry avant mise en DLQ.
 - **Événement publié :** `alert.triggered` sur `weatherwise.events` après commit en base.
 - **Idempotence :** table JPA `processed_events` (`event_id`) pour éviter de traiter deux fois un message redélivré.
-- **Désactivé par défaut en solo (`RABBITMQ_ENABLED=false`)** pour que le service démarre et garde `/actuator/health` à `UP` sans broker local.
-- **Activer avec RabbitMQ lancé :** passer `RABBITMQ_ENABLED=true` (et optionnellement `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD`).
+- **Activé par défaut en profil normal (`RABBITMQ_ENABLED=true`)** : dès que le service démarre avec RabbitMQ sur `localhost:5672`, les queues sont déclarées automatiquement sans réglage supplémentaire.
+- **Désactivé par défaut en profil `h2`** (et tests unitaires) pour démarrer sans broker local ; surcharge possible avec `RABBITMQ_ENABLED=true` ou `false` (et `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD`).
 
 ## Détection planifiée (`@Scheduled`)
 `AlertDetectionScheduler` s'exécute périodiquement pour chaque couple distinct `(ville, paramètre)` des règles actives :

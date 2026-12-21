@@ -37,7 +37,7 @@ spring:
     connection-timeout: 3s
     listener:
       simple:
-        auto-startup: ${RABBITMQ_ENABLED:false}
+        auto-startup: ${RABBITMQ_ENABLED:true}
         missing-queues-fatal: false
         default-requeue-rejected: false
         retry:
@@ -128,7 +128,7 @@ app:
     sousse: 3
     paris: 4
   rabbitmq:
-    enabled: ${RABBITMQ_ENABLED:false}
+    enabled: ${RABBITMQ_ENABLED:true}
 
 # ---------- RabbitMQ (convention partagee WeatherWise) ----------
 weatherwise:
