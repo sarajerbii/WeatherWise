@@ -19,6 +19,13 @@ spring:
           enabled: true
           max-attempts: 3
           initial-interval: 2000ms
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 3000
+            read-timeout: 5000
 
 eureka:
   client:
@@ -53,9 +60,10 @@ info:
 # Nom du City & Favorites-Service dans Eureka (à confirmer avec Aziz)
 city-service:
   url: http://city-favorites-service
-  app:
-    scheduler:
-      air-quality:
-        enabled: true
-        initial-delay-ms: 60000
-        fixed-delay-ms: 1800000
+
+app:
+  scheduler:
+    air-quality:
+      enabled: true
+      initial-delay-ms: 60000
+      fixed-delay-ms: 1800000

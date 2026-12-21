@@ -3,39 +3,36 @@ package com.weatherwise.airquality.client;
 import com.weatherwise.airquality.dto.CityDTO;
 import com.weatherwise.airquality.exception.ExternalApiException;
 import com.weatherwise.airquality.exception.ResourceNotFoundException;
-import org.springframework.beans.factory.annotation.Value;
+import feign.FeignException;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.RestTemplate;
 
-// CLIENT SYNCHRONE : j'appelle le City & Favorites-Service et j'attends sa réponse
+// CLIENT SYNCHRONE : j'appelle le City & Favorites-Service avec OpenFeign
+// et je traduis les erreurs en exceptions de mon service
 @Component
 public class CityClient {
 
-    private final RestTemplate restTemplate;
-    private final String cityServiceUrl;
+    private final CityFeignClient cityFeignClient;
 
-    public CityClient(RestTemplate restTemplate,
-                      @Value("${city-service.url:http://city-favorites-service}") String cityServiceUrl) {
-        this.restTemplate = restTemplate;
-        this.cityServiceUrl = cityServiceUrl;
+    public CityClient(CityFeignClient cityFeignClient) {
+        this.cityFeignClient = cityFeignClient;
     }
 
     public CityDTO getCity(Long cityId) {
         try {
-            CityDTO city = restTemplate.getForObject(
-                    cityServiceUrl + "/api/cities/" + cityId, CityDTO.class);
+            CityDTO city = cityFeignClient.getCityById(cityId);
 
             if (city == null || city.latitude() == null || city.longitude() == null) {
                 throw new ResourceNotFoundException("Coordonnées introuvables pour la ville " + cityId);
             }
             return city;
 
-        } catch (HttpClientErrorException.NotFound e) {
+        } catch (FeignException.NotFound e) {
+            // le City-Service a répondu 404
             throw new ResourceNotFoundException("Ville introuvable : " + cityId);
         } catch (ResourceNotFoundException e) {
             throw e;
         } catch (Exception e) {
+            // service arrêté, absent d'Eureka, délai dépassé...
             throw new ExternalApiException("City-Service indisponible : " + e.getMessage());
         }
     }
