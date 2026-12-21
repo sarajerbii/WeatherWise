@@ -9,8 +9,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
+import tn.esprit.weatherdataservice.client.CityClient;
 import tn.esprit.weatherdataservice.client.OpenMeteoWeatherClient;
 import tn.esprit.weatherdataservice.client.OpenMeteoWeatherClient.FetchedWeatherData;
+import tn.esprit.weatherdataservice.client.dto.CityDTO;
 import tn.esprit.weatherdataservice.event.FavoriteAddedEvent;
 import tn.esprit.weatherdataservice.model.Forecast;
 import tn.esprit.weatherdataservice.model.Granularity;
@@ -33,6 +35,7 @@ public class WeatherCacheService {
             LoggerFactory.getLogger(WeatherCacheService.class);
 
     private final OpenMeteoWeatherClient openMeteoClient;
+    private final CityClient cityClient;
     private final WeatherObservationRepository observationRepository;
     private final ForecastRepository forecastRepository;
     private final ProcessedEventRepository processedEventRepository;
@@ -41,12 +44,14 @@ public class WeatherCacheService {
     // Constructeur unique : injection automatique par Spring
     public WeatherCacheService(
             OpenMeteoWeatherClient openMeteoClient,
+            CityClient cityClient,
             WeatherObservationRepository observationRepository,
             ForecastRepository forecastRepository,
             ProcessedEventRepository processedEventRepository,WeatherUpdatedProducer weatherUpdatedProducer
             ) {
 
         this.openMeteoClient = openMeteoClient;
+        this.cityClient = cityClient;
         this.observationRepository = observationRepository;
         this.forecastRepository = forecastRepository;
         this.processedEventRepository = processedEventRepository;
@@ -58,9 +63,7 @@ public class WeatherCacheService {
 
         if (event == null
                 || event.eventId() == null
-                || event.cityId() == null
-                || event.latitude() == null
-                || event.longitude() == null) {
+                || event.cityId() == null) {
 
             log.warn("Événement FavoriteAdded invalide ignoré : {}", event);
             return false;
@@ -75,12 +78,21 @@ public class WeatherCacheService {
             return false;
         }
 
+        // Coordonnées de la ville : référentiel City & Favorites (GET /api/cities/{id}),
+        // avec repli sur les champs de l'événement si le service est indisponible.
+        CityInfo city = resolveCity(event);
+        if (city == null) {
+            log.warn("Coordonnées introuvables pour cityId={} (eventId={}), événement ignoré.",
+                    event.cityId(), event.eventId());
+            return false;
+        }
+
         // Récupérer la météo et les prévisions depuis Open-Meteo
         FetchedWeatherData data =
                 openMeteoClient.fetchWeatherAndForecasts(
                         event.cityId(),
-                        event.latitude(),
-                        event.longitude()
+                        city.latitude(),
+                        city.longitude()
                 );
 
         // Enregistrer la météo actuelle
@@ -126,7 +138,7 @@ public class WeatherCacheService {
         }
         log.info(
                 "Cache météo mis à jour pour {} (cityId={}, eventId={}, hourly={}, daily={})",
-                event.name(),
+                city.name(),
                 event.cityId(),
                 event.eventId(),
                 data.hourlyForecasts().size(),
@@ -135,6 +147,28 @@ public class WeatherCacheService {
 
         return true;
     }
+
+    /**
+     * Résout les coordonnées de la ville : d'abord via City & Favorites-Service
+     * (source de vérité), sinon via les champs portés par l'événement.
+     */
+    private CityInfo resolveCity(FavoriteAddedEvent event) {
+        try {
+            CityDTO city = cityClient.getCity(event.cityId());
+            if (city != null && city.latitude() != null && city.longitude() != null) {
+                return new CityInfo(city.name(), city.latitude(), city.longitude());
+            }
+        } catch (Exception ex) {
+            log.warn("City-Favorites-Service indisponible pour cityId={} : {}",
+                    event.cityId(), ex.getMessage());
+        }
+        if (event.latitude() != null && event.longitude() != null) {
+            return new CityInfo(event.name(), event.latitude(), event.longitude());
+        }
+        return null;
+    }
+
+    private record CityInfo(String name, Double latitude, Double longitude) {}
 
     private void replaceForecastsFrom(
             Long cityId,

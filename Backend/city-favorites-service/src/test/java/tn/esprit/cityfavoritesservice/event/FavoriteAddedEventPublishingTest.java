@@ -8,6 +8,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.amqp.AmqpConnectException;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.context.ApplicationEventPublisher;
+import tn.esprit.cityfavoritesservice.client.WeatherDataClient;
 import tn.esprit.cityfavoritesservice.dto.FavoriteRequest;
 import tn.esprit.cityfavoritesservice.dto.FavoriteResponse;
 import tn.esprit.cityfavoritesservice.entity.City;
@@ -15,6 +16,7 @@ import tn.esprit.cityfavoritesservice.entity.FavoriteCity;
 import tn.esprit.cityfavoritesservice.exception.ConflictException;
 import tn.esprit.cityfavoritesservice.repository.CityRepository;
 import tn.esprit.cityfavoritesservice.repository.FavoriteCityRepository;
+import tn.esprit.cityfavoritesservice.service.CityAlertStatusService;
 import tn.esprit.cityfavoritesservice.service.FavoriteService;
 
 import java.net.ConnectException;
@@ -42,11 +44,18 @@ class FavoriteAddedEventPublishingTest {
     private ApplicationEventPublisher eventPublisher;
 
     @Mock
+    private CityAlertStatusService alertStatusService;
+
+    @Mock
+    private WeatherDataClient weatherDataClient;
+
+    @Mock
     private RabbitTemplate rabbitTemplate;
 
     @Test
     void addFavoritePublishesFavoriteAddedEvent() {
-        FavoriteService service = new FavoriteService(favoriteRepository, cityRepository, eventPublisher);
+        FavoriteService service = new FavoriteService(
+                favoriteRepository, cityRepository, alertStatusService, eventPublisher, weatherDataClient);
         City paris = new City("Paris", "France", 48.85, 2.35, "Europe/Paris");
         // Set id via reflection since JPA generates it
         org.springframework.test.util.ReflectionTestUtils.setField(paris, "id", 4L);
@@ -78,7 +87,8 @@ class FavoriteAddedEventPublishingTest {
 
     @Test
     void duplicateFavoriteDoesNotPublishEvent() {
-        FavoriteService service = new FavoriteService(favoriteRepository, cityRepository, eventPublisher);
+        FavoriteService service = new FavoriteService(
+                favoriteRepository, cityRepository, alertStatusService, eventPublisher, weatherDataClient);
         City paris = new City("Paris", "France", 48.85, 2.35, "Europe/Paris");
         org.springframework.test.util.ReflectionTestUtils.setField(paris, "id", 4L);
 

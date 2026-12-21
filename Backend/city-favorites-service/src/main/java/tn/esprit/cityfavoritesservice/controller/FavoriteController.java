@@ -10,6 +10,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import tn.esprit.cityfavoritesservice.dto.FavoriteAliasRequest;
 import tn.esprit.cityfavoritesservice.dto.FavoriteRequest;
 import tn.esprit.cityfavoritesservice.dto.FavoriteResponse;
+import tn.esprit.cityfavoritesservice.dto.FavoriteWeatherResponse;
 import tn.esprit.cityfavoritesservice.service.FavoriteService;
 
 import java.net.URI;
@@ -32,6 +33,12 @@ public class FavoriteController {
     @GetMapping
     public List<FavoriteResponse> list(@AuthenticationPrincipal Jwt jwt) {
         return favoriteService.list(jwt.getSubject());
+    }
+
+    /** GET /api/cities/favorites/weather : favoris + dernière météo connue (Weather-Data-Service). */
+    @GetMapping("/weather")
+    public List<FavoriteWeatherResponse> listWithWeather(@AuthenticationPrincipal Jwt jwt) {
+        return favoriteService.listWithWeather(jwt.getSubject());
     }
 
     @PostMapping

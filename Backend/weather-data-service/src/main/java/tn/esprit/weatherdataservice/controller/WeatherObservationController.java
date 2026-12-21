@@ -42,6 +42,14 @@ public class WeatherObservationController {
                 .map(WeatherObservationResponse::from));
     }
 
+    /** GET /api/weather/observations/latest?cityId= : dernière observation connue (404 si aucune). */
+    @GetMapping("/latest")
+    public ResponseEntity<WeatherObservationResponse> latest(@RequestParam Long cityId) {
+        return service.latest(cityId)
+                .map(o -> ResponseEntity.ok(WeatherObservationResponse.from(o)))
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
     @PutMapping("/{id}")
     public WeatherObservationResponse update(@PathVariable String id,
                                              @Valid @RequestBody WeatherObservationRequest r) {

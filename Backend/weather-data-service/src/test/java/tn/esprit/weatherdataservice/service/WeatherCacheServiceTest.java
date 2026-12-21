@@ -7,6 +7,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.support.converter.MessageConverter;
+import tn.esprit.weatherdataservice.client.CityClient;
 import tn.esprit.weatherdataservice.client.OpenMeteoWeatherClient;
 import tn.esprit.weatherdataservice.client.OpenMeteoWeatherClient.FetchedWeatherData;
 import tn.esprit.weatherdataservice.config.RabbitMqConfig;
@@ -40,6 +41,9 @@ class WeatherCacheServiceTest {
     private OpenMeteoWeatherClient openMeteoClient;
 
     @Mock
+    private CityClient cityClient;
+
+    @Mock
     private WeatherObservationRepository observationRepository;
 
     @Mock
@@ -53,7 +57,7 @@ class WeatherCacheServiceTest {
     @Test
     void cachesWeatherAndForecastsAndRecordsEventId() {
         WeatherCacheService service = new WeatherCacheService(
-                openMeteoClient, observationRepository, forecastRepository, processedEventRepository,weatherUpdatedProducer);
+                openMeteoClient, cityClient, observationRepository, forecastRepository, processedEventRepository,weatherUpdatedProducer);
 
         FavoriteAddedEvent event = new FavoriteAddedEvent("evt-1", "user-1", 4L, "Paris", 48.85, 2.35);
         Instant now = Instant.parse("2026-12-03T15:00:00Z");
@@ -87,7 +91,7 @@ class WeatherCacheServiceTest {
     @Test
     void skipsAlreadyProcessedEventIdForIdempotency() {
         WeatherCacheService service = new WeatherCacheService(
-                openMeteoClient, observationRepository, forecastRepository, processedEventRepository,weatherUpdatedProducer);
+                openMeteoClient, cityClient, observationRepository, forecastRepository, processedEventRepository,weatherUpdatedProducer);
 
         FavoriteAddedEvent duplicate = new FavoriteAddedEvent("evt-1", "user-1", 4L, "Paris", 48.85, 2.35);
         when(processedEventRepository.existsById("evt-1")).thenReturn(true);

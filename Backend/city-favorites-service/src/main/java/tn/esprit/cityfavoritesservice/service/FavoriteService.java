@@ -1,11 +1,16 @@
 package tn.esprit.cityfavoritesservice.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tn.esprit.cityfavoritesservice.client.WeatherDataClient;
 import tn.esprit.cityfavoritesservice.dto.FavoriteAliasRequest;
 import tn.esprit.cityfavoritesservice.dto.FavoriteRequest;
 import tn.esprit.cityfavoritesservice.dto.FavoriteResponse;
+import tn.esprit.cityfavoritesservice.dto.FavoriteWeatherResponse;
+import tn.esprit.cityfavoritesservice.dto.WeatherObservationDTO;
 import tn.esprit.cityfavoritesservice.entity.City;
 import tn.esprit.cityfavoritesservice.entity.CityAlertStatus;
 import tn.esprit.cityfavoritesservice.entity.FavoriteCity;
@@ -23,19 +28,24 @@ import java.util.UUID;
 @Transactional(readOnly = true)
 public class FavoriteService {
 
+    private static final Logger log = LoggerFactory.getLogger(FavoriteService.class);
+
     private final FavoriteCityRepository favoriteRepository;
     private final CityRepository cityRepository;
     private final CityAlertStatusService alertStatusService;
     private final ApplicationEventPublisher eventPublisher;
+    private final WeatherDataClient weatherDataClient;
 
     public FavoriteService(FavoriteCityRepository favoriteRepository,
                            CityRepository cityRepository,
                            CityAlertStatusService alertStatusService,
-                           ApplicationEventPublisher eventPublisher) {
+                           ApplicationEventPublisher eventPublisher,
+                           WeatherDataClient weatherDataClient) {
         this.favoriteRepository = favoriteRepository;
         this.cityRepository = cityRepository;
         this.alertStatusService = alertStatusService;
         this.eventPublisher = eventPublisher;
+        this.weatherDataClient = weatherDataClient;
     }
 
     public List<FavoriteResponse> list(String userId) {
@@ -46,6 +56,26 @@ public class FavoriteService {
         return favorites.stream()
                 .map(f -> FavoriteResponse.from(f, alerts.get(f.getCity().getId())))
                 .toList();
+    }
+
+    /**
+     * Favoris + dernière météo connue de chaque ville (appel synchrone à
+     * Weather-Data-Service). Une ville sans donnée ou un service indisponible
+     * renvoie {@code weather = null} sans faire échouer la requête.
+     */
+    public List<FavoriteWeatherResponse> listWithWeather(String userId) {
+        return list(userId).stream()
+                .map(f -> new FavoriteWeatherResponse(f, latestWeather(f.city().id())))
+                .toList();
+    }
+
+    private WeatherObservationDTO latestWeather(Long cityId) {
+        try {
+            return weatherDataClient.latestObservation(cityId);
+        } catch (Exception ex) {
+            log.warn("Météo indisponible pour cityId={} : {}", cityId, ex.getMessage());
+            return null;
+        }
     }
 
     @Transactional

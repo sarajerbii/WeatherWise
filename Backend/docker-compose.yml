@@ -154,6 +154,10 @@ services:
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-weatherwise}
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/weatherwise
       KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/certs
+      KEYCLOAK_AUTH_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/auth
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/token
+      KEYCLOAK_USERINFO_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/userinfo
+      WEATHERWISE_SERVICES_SECRET: ${WEATHERWISE_SERVICES_SECRET:-}
     networks:
       - weatherwise-net
     depends_on:
@@ -222,6 +226,10 @@ services:
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-weatherwise}
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/weatherwise
       KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/certs
+      KEYCLOAK_AUTH_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/auth
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/token
+      KEYCLOAK_USERINFO_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/userinfo
+      WEATHERWISE_SERVICES_SECRET: ${WEATHERWISE_SERVICES_SECRET:-}
     networks:
       - weatherwise-net
     depends_on:

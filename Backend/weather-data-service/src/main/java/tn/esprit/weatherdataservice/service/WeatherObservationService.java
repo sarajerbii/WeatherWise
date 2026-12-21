@@ -1,6 +1,7 @@
 package tn.esprit.weatherdataservice.service;
 
 import java.time.Instant;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -40,6 +41,11 @@ public class WeatherObservationService {
         if (from != null && to != null)
             return repo.findByCityIdAndObservedAtBetweenOrderByObservedAtDesc(cityId, from, to, p);
         return repo.findByCityIdOrderByObservedAtDesc(cityId, p);
+    }
+
+    /** Dernière observation connue d'une ville (vide si aucune) — utilisé par les appels inter-services. */
+    public Optional<WeatherObservation> latest(Long cityId) {
+        return Optional.ofNullable(repo.findTopByCityIdOrderByObservedAtDesc(cityId));
     }
 
     public WeatherObservation update(String id, WeatherObservationRequest r) {
