@@ -1,0 +1,112 @@
+{
+  "realm": "weatherwise",
+  "enabled": true,
+  "registrationAllowed": true,
+  "resetPasswordAllowed": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "USER"
+      },
+      {
+        "name": "ADMIN",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "USER"
+          ]
+        }
+      }
+    ]
+  },
+  "groups": [
+    {
+      "name": "users",
+      "realmRoles": [
+        "USER"
+      ]
+    }
+  ],
+  "defaultGroups": [
+    "/users"
+  ],
+  "clients": [
+    {
+      "clientId": "weatherwise-frontend",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:4200/*"
+      ],
+      "webOrigins": [
+        "http://localhost:4200"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    },
+    {
+      "clientId": "gateway",
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true
+    },
+    {
+      "clientId": "air-quality-service",
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    },
+    {
+      "clientId": "weather-alert-service",
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    },
+    {
+      "clientId": "trip-planner-service",
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-gateway",
+      "enabled": true,
+      "serviceAccountClientId": "gateway",
+      "realmRoles": [
+        "USER"
+      ]
+    },
+    {
+      "username": "service-account-air-quality-service",
+      "enabled": true,
+      "serviceAccountClientId": "air-quality-service",
+      "realmRoles": [
+        "USER"
+      ]
+    },
+    {
+      "username": "service-account-weather-alert-service",
+      "enabled": true,
+      "serviceAccountClientId": "weather-alert-service",
+      "realmRoles": [
+        "USER"
+      ]
+    },
+    {
+      "username": "service-account-trip-planner-service",
+      "enabled": true,
+      "serviceAccountClientId": "trip-planner-service",
+      "realmRoles": [
+        "USER"
+      ]
+    }
+  ]
+}
