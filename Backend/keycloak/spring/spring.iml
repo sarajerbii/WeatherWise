@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module type="JAVA_MODULE" version="4">
+  <component name="NewModuleRootManager" inherit-compiler-output="true">
+    <exclude-output />
+    <content url="file://$MODULE_DIR$">
+      <sourceFolder url="file://$MODULE_DIR$/gateway" isTestSource="false" packagePrefix="com.weatherwise.gateway.config" />
+      <sourceFolder url="file://$MODULE_DIR$/weather-alert-service" isTestSource="false" packagePrefix="com.weatherwise.weatheralertservice.config" />
+      <sourceFolder url="file://$MODULE_DIR$/weather-data-service" isTestSource="false" packagePrefix="tn.esprit.weatherdataservice.config" />
+    </content>
+    <orderEntry type="inheritedJdk" />
+    <orderEntry type="sourceFolder" forTests="false" />
+  </component>
+</module>
