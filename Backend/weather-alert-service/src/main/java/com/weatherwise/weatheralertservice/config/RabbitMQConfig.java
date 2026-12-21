@@ -116,6 +116,15 @@ public class RabbitMQConfig {
                 .with(routingKey);
     }
 
+    // ---------- CONSOMME : preferences.updated (publie par user-preferences-service) ----------
+    // Meme declaration durable sans arguments DLX que user-preferences-service (evite PRECONDITION_FAILED).
+
+    @Bean
+    public Queue preferencesUpdatedQueue(
+            @Value("${weatherwise.rabbitmq.queue.preferences-updated:preferences.updated}") String queueName) {
+        return QueueBuilder.durable(queueName).build();
+    }
+
     // ---------- Conversion JSON (compatible weather-data-service et air-quality-service) ----------
 
     @Bean

@@ -142,6 +142,7 @@ weatherwise:
     queue:
       weather-updated: weather-alert.weather.updated.queue
       air-quality-degraded: weather-alert.airquality.degraded.queue
+      preferences-updated: preferences.updated
     dlq:
       weather-updated: weather-alert.weather.updated.dlq
       air-quality-degraded: weather-alert.airquality.degraded.dlq
