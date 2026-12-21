@@ -17,7 +17,7 @@ Profil `h2` : base en mémoire. L'application démarre même si Keycloak, `weath
 - Serveur Keycloak sur **`http://localhost:8180`**, realm **`weatherwise`** (`KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWK_SET_URI`).
 - Les rôles Keycloak (`realm_access.roles`) sont convertis en `ROLE_USER` / `ROLE_ADMIN` dans `SecurityConfig`.
 - L'identité de l'utilisateur est extraite automatiquement du JWT (`sub`, avec fallback `preferred_username`).
-- **Relais OpenFeign :** `BearerTokenRelayInterceptor` propage `Authorization: Bearer <token>` vers les microservices appelés.
+- **Relais OpenFeign :** `BearerTokenRelayInterceptor` propage `Authorization: Bearer <token>` vers les microservices appelés. Pour les appels automatiques `@Scheduled` (sans utilisateur connecté), renseigner `KEYCLOAK_SERVICES_CLIENT_SECRET` (secret du client Keycloak `weatherwise-services`) afin d'obtenir automatiquement un jeton technique Client Credentials.
 - **Swagger UI :** http://localhost:8083/swagger-ui.html dispose du bouton **Authorize** pour coller un jeton JWT.
 
 ## E-mails (SMTP — MailHog ou Gmail)
