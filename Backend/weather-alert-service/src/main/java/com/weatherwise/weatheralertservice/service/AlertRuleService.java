@@ -19,9 +19,9 @@ public class AlertRuleService {
     private final AlertRuleRepository repository;
 
     @Transactional
-    public AlertRuleResponse create(AlertRuleRequest request, String userId) {
+    public AlertRuleResponse create(AlertRuleRequest request, String userId, String jwtEmail) {
         AlertRule rule = new AlertRule();
-        apply(rule, request);
+        apply(rule, request, jwtEmail);
         rule.setUserId(userId);
         return AlertRuleResponse.from(repository.save(rule));
     }
@@ -37,9 +37,9 @@ public class AlertRuleService {
     }
 
     @Transactional
-    public AlertRuleResponse update(Long id, AlertRuleRequest request, String userId) {
+    public AlertRuleResponse update(Long id, AlertRuleRequest request, String userId, String jwtEmail) {
         AlertRule rule = getOwned(id, userId);
-        apply(rule, request);
+        apply(rule, request, jwtEmail);
         return AlertRuleResponse.from(repository.save(rule));
     }
 
@@ -57,7 +57,7 @@ public class AlertRuleService {
         return rule;
     }
 
-    private void apply(AlertRule rule, AlertRuleRequest r) {
+    private void apply(AlertRule rule, AlertRuleRequest r, String jwtEmail) {
         rule.setName(r.name());
         rule.setParameter(r.parameter());
         rule.setOperator(r.operator());
@@ -65,7 +65,18 @@ public class AlertRuleService {
         rule.setSeverity(r.severity());
         rule.setCityName(r.cityName());
         rule.setCityId(r.cityId());
-        rule.setNotificationEmail(r.notificationEmail());
+        // Ordre destinataire : rule.notificationEmail -> claim JWT "email" -> app.mail.default-recipient (dans AlertEvaluationService)
+        rule.setNotificationEmail(resolveEmail(r.notificationEmail(), jwtEmail));
         rule.setActive(r.active() == null || r.active());
+    }
+
+    private String resolveEmail(String requestEmail, String jwtEmail) {
+        if (requestEmail != null && !requestEmail.isBlank()) {
+            return requestEmail.trim();
+        }
+        if (jwtEmail != null && !jwtEmail.isBlank()) {
+            return jwtEmail.trim();
+        }
+        return null;
     }
 }

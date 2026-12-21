@@ -1,5 +1,6 @@
 package com.weatherwise.weatheralertservice.controller;
 
+import com.weatherwise.weatheralertservice.config.SecurityConfig;
 import com.weatherwise.weatheralertservice.dto.InternalActiveAlertResponse;
 import com.weatherwise.weatheralertservice.enums.Severity;
 import com.weatherwise.weatheralertservice.enums.WeatherParameter;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -20,7 +22,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(InternalAlertController.class)
-@Import(GlobalExceptionHandler.class)
+@Import({SecurityConfig.class, GlobalExceptionHandler.class})
 class InternalAlertControllerTest {
 
     @Autowired
@@ -29,8 +31,11 @@ class InternalAlertControllerTest {
     @MockitoBean
     private AlertQueryService queryService;
 
+    @MockitoBean
+    private JwtDecoder jwtDecoder;
+
     @Test
-    void activeAlertsForCity_worksWithoutUserHeaderAndReturnsExpectedFields() throws Exception {
+    void activeAlertsForCity_worksWithoutJwtAndReturnsExpectedFields() throws Exception {
         LocalDateTime expires = LocalDateTime.of(2026, 12, 10, 12, 0);
         when(queryService.findActiveForCity("Tunis")).thenReturn(List.of(
                 new InternalActiveAlertResponse(

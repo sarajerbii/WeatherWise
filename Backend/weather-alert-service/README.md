@@ -1,10 +1,10 @@
 # Weather-Alert-Service
 
-Microservice WeatherWise : règles d'alerte, détection automatique et manuelle des dépassements de seuil (météo + qualité de l'air), notifications par e-mail asynchrones et exposition des alertes actives pour `Trip-Planner-Service`.
-Java 17 · Spring Boot 3.4.5 · Spring Cloud 2024.0.1 (Eureka + OpenFeign + Resilience4j) · Spring Data JPA · PostgreSQL (`alert_db`) / H2 (`h2`) · port **8083**.
+Microservice WeatherWise : règles d'alerte, détection automatique et manuelle des dépassements de seuil (météo + qualité de l'air), sécurité OAuth2 / JWT Keycloak, notifications par e-mail asynchrones (SMTP) et exposition des alertes actives pour `Trip-Planner-Service`.
+Java 17 · Spring Boot 3.4.5 · Spring Cloud 2024.0.1 (Eureka + OpenFeign + Resilience4j) · Spring Security (OAuth2 Resource Server) · Spring Data JPA · PostgreSQL (`alert_db`) / H2 (`h2`) · port **8083**.
 
 ## Lancer (test rapide, sans PostgreSQL ni services collègues)
-Profil `h2` : base en mémoire. L'application démarre même si `weather-data-service` et `air-quality-service` sont arrêtés (fallback Resilience4j).
+Profil `h2` : base en mémoire. L'application démarre même si Keycloak, `weather-data-service` et `air-quality-service` sont arrêtés (décodage JWT paresseux + fallback Resilience4j).
 - IntelliJ : *Run → Edit Configurations → Active profiles : `h2`*, puis lancer `WeatherAlertServiceApplication`.
 - Ligne de commande : `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=h2"`
 
@@ -13,34 +13,52 @@ Profil `h2` : base en mémoire. L'application démarre même si `weather-data-se
 2. Variables d'environnement si besoin : `DB_URL`, `DB_USERNAME` (défaut `postgres`), `DB_PASSWORD` (défaut `postgres`).
 3. Lancer sans profil.
 
-## E-mails (MailHog)
-Serveur SMTP de test sur `localhost:1025`, interface sur http://localhost:8025.
-`docker run -p 1025:1025 -p 8025:8025 mailhog/mailhog`
-Sans MailHog, la notification est enregistrée avec le statut `FAILED` (3 essais), la détection n'est pas bloquée.
-Ordre de résolution du destinataire : `rule.notificationEmail` → claim JWT `email` (étape Keycloak) → `app.mail.default-recipient` (aucun appel à `User-Preferences-Service`).
+## Sécurité (Keycloak — OAuth2 / JWT)
+- Serveur Keycloak sur **`http://localhost:8180`**, realm **`weatherwise`** (`KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWK_SET_URI`).
+- Les rôles Keycloak (`realm_access.roles`) sont convertis en `ROLE_USER` / `ROLE_ADMIN` dans `SecurityConfig`.
+- L'identité de l'utilisateur est extraite automatiquement du JWT (`sub`, avec fallback `preferred_username`).
+- **Relais OpenFeign :** `BearerTokenRelayInterceptor` propage `Authorization: Bearer <token>` vers les microservices appelés.
+- **Swagger UI :** http://localhost:8083/swagger-ui.html dispose du bouton **Authorize** pour coller un jeton JWT.
+
+## E-mails (SMTP — MailHog ou Gmail)
+Ordre de résolution du destinataire :
+1. `rule.notificationEmail` (si fourni lors de la création/modification de la règle)
+2. Claim JWT **`email`** du compte Keycloak de l'utilisateur (automatique si le champ est omis)
+3. `app.mail.default-recipient` (dernier secours)
+
+Aucun appel à `User-Preferences-Service`.
+
+- **Mode local (défaut — MailHog) :** `localhost:1025`, interface http://localhost:8025. Sans serveur SMTP, la notification passe en `FAILED` après 3 essais sans bloquer la détection.
+- **Mode SMTP réel (ex. Gmail / Google Workspace) :** passer les variables d'environnement (jamais dans Git) :
+  - `MAIL_HOST=smtp.gmail.com`
+  - `MAIL_PORT=587`
+  - `MAIL_USERNAME=<votre-email>`
+  - `MAIL_PASSWORD=<mot-de-passe-application-16-caracteres>`
+  - `MAIL_SMTP_AUTH=true`
+  - `MAIL_SMTP_STARTTLS=true`
+  - `APP_MAIL_FROM=<votre-email>`
 
 ## Paramètres surveillés (`WeatherParameter`)
 - **Météo (`weather-data-service`)** : `TEMPERATURE`, `WIND_SPEED`, `PRECIPITATION`, `HUMIDITY`
 - **Qualité de l'air (`air-quality-service`)** : `AIR_QUALITY_INDEX`, `PM25`, `PM10`, `O3`, `NO2`, `SO2`, `CO`
 
-## API (identité temporaire par en-têtes, remplacée par le JWT Keycloak)
-| Méthode | URI | Rôle | Codes |
+## API (sécurisée par JWT Keycloak)
+| Méthode | URI | Rôle requis | Codes |
 |---|---|---|---|
-| POST | `/api/alerts/rules` | USER | 201, 400 |
-| GET | `/api/alerts/rules` | USER | 200 |
-| GET | `/api/alerts/rules/{id}` | USER | 200, 403, 404 |
-| PUT | `/api/alerts/rules/{id}` | USER | 200, 400, 403, 404 |
-| DELETE | `/api/alerts/rules/{id}` | USER | 204, 403, 404 |
-| GET | `/api/alerts?status=ACTIVE` | USER | 200, 400 |
-| GET | `/api/alerts/{id}` | USER | 200, 403, 404 |
-| PATCH | `/api/alerts/{id}/status` | USER | 200, 400, 403, 404, 409 |
-| GET | `/api/alerts/{id}/notifications` | USER | 200, 403, 404 |
-| GET | `/api/alerts/notifications` | USER | 200 |
-| GET | `/api/alerts/admin/all` | ADMIN | 200, 403 |
-| POST | `/api/alerts/evaluate` | ADMIN | 200, 400, 403 |
-| GET | `/api/alerts/internal/active?city=...` | Interne (sans `X-User-Id`) | 200, 400 |
+| POST | `/api/alerts/rules` | `USER` / `ADMIN` | 201, 400, 401 |
+| GET | `/api/alerts/rules` | `USER` / `ADMIN` | 200, 401 |
+| GET | `/api/alerts/rules/{id}` | `USER` / `ADMIN` | 200, 401, 403, 404 |
+| PUT | `/api/alerts/rules/{id}` | `USER` / `ADMIN` | 200, 400, 401, 403, 404 |
+| DELETE | `/api/alerts/rules/{id}` | `USER` / `ADMIN` | 204, 401, 403, 404 |
+| GET | `/api/alerts?status=ACTIVE` | `USER` / `ADMIN` | 200, 400, 401 |
+| GET | `/api/alerts/{id}` | `USER` / `ADMIN` | 200, 401, 403, 404 |
+| PATCH | `/api/alerts/{id}/status` | `USER` / `ADMIN` | 200, 400, 401, 403, 404, 409 |
+| GET | `/api/alerts/{id}/notifications` | `USER` / `ADMIN` | 200, 401, 403, 404 |
+| GET | `/api/alerts/notifications` | `USER` / `ADMIN` | 200, 401 |
+| GET | `/api/alerts/admin/all` | `ADMIN` | 200, 401, 403 |
+| POST | `/api/alerts/evaluate` | `ADMIN` | 200, 400, 401, 403 |
+| GET | `/api/alerts/internal/active?city=...` | Public (interne `Trip-Planner`) | 200, 400 |
 
-En-têtes : `X-User-Id` (défaut `demo-user`), `X-User-Role: ADMIN` pour les routes ADMIN. Aucun en-tête requis sur `/api/alerts/internal/**`.
 Swagger : http://localhost:8083/swagger-ui.html · Santé : http://localhost:8083/actuator/health
 
 ## Interactions sync/async
@@ -50,8 +68,8 @@ Swagger : http://localhost:8083/swagger-ui.html · Santé : http://localhost:808
 | `weather-alert-service` (`AlertDetectionScheduler`) | `weather-data-service` (port 8081) | Synchrone (OpenFeign + Eureka + Resilience4j fallback) | `GET /api/weather/observations?cityId={id}&page=0&size=1` (température, vent, humidité) |
 | `weather-alert-service` (`AlertDetectionScheduler`) | `weather-data-service` (port 8081) | Synchrone (OpenFeign + Eureka + Resilience4j fallback) | `GET /api/weather/forecasts?cityId={id}&granularity=HOURLY&from={iso}&to={iso}` (précipitations) |
 | `weather-alert-service` (`AlertDetectionScheduler`) | `air-quality-service` (port 8087) | Synchrone (OpenFeign + Eureka + Resilience4j fallback) | `GET /api/air-quality/city/{cityId}/current` (AQI, PM2.5, PM10, O3, NO2, SO2, CO) |
-| `trip-planner-service` | `weather-alert-service` (port 8083) | Synchrone (REST/JSON, sans `X-User-Id`) | `GET /api/alerts/internal/active?city={city}` (`parameter`, `severity`, `measuredValue`, `threshold`, `expiresAt`) |
-| `weather-alert-service` (`AlertEvaluationService`) | `weather-alert-service` (`NotificationService`) → SMTP / MailHog | Asynchrone (`@Async` + `@TransactionalEventListener`) | Événement interne `AlertTriggeredEvent` → envoi e-mail SMTP (3 essais, `PENDING` → `SENT` / `FAILED`) |
+| `trip-planner-service` | `weather-alert-service` (port 8083) | Synchrone (REST/JSON) | `GET /api/alerts/internal/active?city={city}` (`parameter`, `severity`, `measuredValue`, `threshold`, `expiresAt`) |
+| `weather-alert-service` (`AlertEvaluationService`) | `weather-alert-service` (`NotificationService`) → SMTP (Gmail / MailHog) | Asynchrone (`@Async` + `@TransactionalEventListener`) | Événement interne `AlertTriggeredEvent` → envoi e-mail SMTP non bloquant (3 essais, `PENDING` → `SENT` / `FAILED`) |
 
 ## Détection planifiée (`@Scheduled`)
 `AlertDetectionScheduler` s'exécute périodiquement pour chaque couple distinct `(ville, paramètre)` des règles actives :
@@ -67,8 +85,8 @@ Variables d'environnement configurables :
 - `FEIGN_CONNECT_TIMEOUT_MS` (défaut `3000`), `FEIGN_READ_TIMEOUT_MS` (défaut `5000`)
 
 ## Tester
-Importer `WeatherAlert.postman_collection.json` dans Postman et exécuter les dossiers dans l'ordre (y compris le dossier **4. Interactions (Air Quality + Internal Trip-Planner)**).
-Tests automatisés : `.\mvnw.cmd test`
+- Tests automatisés (sans Keycloak ni PostgreSQL) : `.\mvnw.cmd test` (10 tests).
+- Postman : importer `WeatherAlert.postman_collection.json`, renseigner les variables `userToken` (jeton `amine`) et `adminToken` (jeton `ahmed`), puis exécuter les dossiers dans l'ordre.
 
 ## Eureka (découverte de services)
 Le service s'enregistre sous le nom **WEATHER-ALERT-SERVICE** dans le serveur Eureka (`Backend/eureka-server`, port 8761).
