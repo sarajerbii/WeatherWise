@@ -72,13 +72,12 @@ Swagger : http://localhost:8083/swagger-ui.html · Santé : http://localhost:808
 | `weather-alert-service` (`AlertEvaluationService`) | `weather-alert-service` (`NotificationService`) → SMTP (Gmail / MailHog) | Asynchrone (`@Async` + `@TransactionalEventListener`) | Événement interne `AlertTriggeredEvent` → envoi e-mail SMTP non bloquant (3 essais, `PENDING` → `SENT` / `FAILED`) |
 | `weather-data-service` | `weather-alert-service` (`WeatherUpdatedListener`) | Asynchrone (RabbitMQ, `weatherwise.events`) | Routing key `weather.updated` → queue `weather-alert.weather.updated.queue` (+ DLQ `weather-alert.weather.updated.dlq`), idempotent (`processed_events`) |
 | `air-quality-service` | `weather-alert-service` (`AirQualityDegradedListener`) | Asynchrone (RabbitMQ, `weatherwise.events`) | Routing key `airquality.degraded` → queue `weather-alert.airquality.degraded.queue` (+ DLQ `weather-alert.airquality.degraded.dlq`), idempotent (`processed_events`) |
-| `user-preferences-service` | `weather-alert-service` (`PreferencesUpdatedListener`) | Asynchrone (RabbitMQ, queue directe) | Queue `preferences.updated` → mise à jour du cache local `user_preferences_cache` (`notificationsEnabled`, langue, unités) |
 | `weather-alert-service` (`AlertEventPublisher`) | Autres services abonnés (ex. `trip-planner-service`) | Asynchrone (RabbitMQ, `weatherwise.events`) | Routing key `alert.triggered` (`AlertTriggeredMessage`), publié après commit si `RABBITMQ_ENABLED=true` |
 
 ## Messagerie asynchrone (RabbitMQ — convention WeatherWise)
-Aligné sur la topologie partagée avec `weather-data-service`, `air-quality-service` et `user-preferences-service` :
+Aligné sur la topologie partagée avec `weather-data-service` et `air-quality-service` :
 - **Exchange partagé :** `weatherwise.events` (`topic`, durable) et **DLX :** `weatherwise.dlx` (`direct`, durable)
-- **Queues consommées :** `weather-alert.weather.updated.queue` (`weather.updated`), `weather-alert.airquality.degraded.queue` (`airquality.degraded`, avec DLQ et 3 retries), et `preferences.updated` (queue directe de `user-preferences-service` → table `user_preferences_cache`).
+- **Queues consommées :** `weather-alert.weather.updated.queue` (`weather.updated`) et `weather-alert.airquality.degraded.queue` (`airquality.degraded`), chacune avec sa DLQ et 3 tentatives de retry avant mise en DLQ.
 - **Événement publié :** `alert.triggered` sur `weatherwise.events` après commit en base.
 - **Idempotence :** table JPA `processed_events` (`event_id`) pour éviter de traiter deux fois un message redélivré.
 - **Activé par défaut en profil normal (`RABBITMQ_ENABLED=true`)** : dès que le service démarre avec RabbitMQ sur `localhost:5672`, les queues sont déclarées automatiquement sans réglage supplémentaire.
@@ -98,7 +97,7 @@ Variables d'environnement configurables :
 - `FEIGN_CONNECT_TIMEOUT_MS` (défaut `3000`), `FEIGN_READ_TIMEOUT_MS` (défaut `5000`)
 
 ## Tester
-- Tests automatisés (sans Keycloak, sans RabbitMQ ni PostgreSQL) : `.\mvnw.cmd test` (20 tests).
+- Tests automatisés (sans Keycloak, sans RabbitMQ ni PostgreSQL) : `.\mvnw.cmd test` (18 tests).
 - Postman : importer `WeatherAlert.postman_collection.json`, renseigner les variables `userToken` (jeton `amine`) et `adminToken` (jeton `ahmed`), puis exécuter les dossiers dans l'ordre.
 
 ## Eureka (découverte de services)
