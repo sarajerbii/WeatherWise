@@ -1,10 +1,10 @@
 # Weather-Alert-Service
 
-Microservice WeatherWise : règles d'alerte, détection automatique et manuelle des dépassements de seuil (météo + qualité de l'air), sécurité OAuth2 / JWT Keycloak, notifications par e-mail asynchrones (SMTP) et exposition des alertes actives pour `Trip-Planner-Service`.
-Java 17 · Spring Boot 3.4.5 · Spring Cloud 2024.0.1 (Eureka + OpenFeign + Resilience4j) · Spring Security (OAuth2 Resource Server) · Spring Data JPA · PostgreSQL (`alert_db`) / H2 (`h2`) · port **8083**.
+Microservice WeatherWise : règles d'alerte, détection automatique et manuelle des dépassements de seuil (météo + qualité de l'air), sécurité OAuth2 / JWT Keycloak, messagerie asynchrone RabbitMQ (`weatherwise.events`), notifications par e-mail asynchrones (SMTP) et exposition des alertes actives pour `Trip-Planner-Service`.
+Java 17 · Spring Boot 3.4.5 · Spring Cloud 2024.0.1 (Eureka + OpenFeign + Resilience4j) · Spring AMQP (RabbitMQ) · Spring Security (OAuth2 Resource Server) · Spring Data JPA · PostgreSQL (`alert_db`) / H2 (`h2`) · port **8083**.
 
 ## Lancer (test rapide, sans PostgreSQL ni services collègues)
-Profil `h2` : base en mémoire. L'application démarre même si Keycloak, `weather-data-service` et `air-quality-service` sont arrêtés (décodage JWT paresseux + fallback Resilience4j).
+Profil `h2` : base en mémoire. L'application démarre même si Keycloak, RabbitMQ, `weather-data-service` et `air-quality-service` sont arrêtés (décodage JWT paresseux, `RABBITMQ_ENABLED=false` par défaut, fallback Resilience4j).
 - IntelliJ : *Run → Edit Configurations → Active profiles : `h2`*, puis lancer `WeatherAlertServiceApplication`.
 - Ligne de commande : `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=h2"`
 
@@ -70,6 +70,18 @@ Swagger : http://localhost:8083/swagger-ui.html · Santé : http://localhost:808
 | `weather-alert-service` (`AlertDetectionScheduler`) | `air-quality-service` (port 8087) | Synchrone (OpenFeign + Eureka + Resilience4j fallback) | `GET /api/air-quality/city/{cityId}/current` (AQI, PM2.5, PM10, O3, NO2, SO2, CO) |
 | `trip-planner-service` | `weather-alert-service` (port 8083) | Synchrone (REST/JSON) | `GET /api/alerts/internal/active?city={city}` (`parameter`, `severity`, `measuredValue`, `threshold`, `expiresAt`) |
 | `weather-alert-service` (`AlertEvaluationService`) | `weather-alert-service` (`NotificationService`) → SMTP (Gmail / MailHog) | Asynchrone (`@Async` + `@TransactionalEventListener`) | Événement interne `AlertTriggeredEvent` → envoi e-mail SMTP non bloquant (3 essais, `PENDING` → `SENT` / `FAILED`) |
+| `weather-data-service` | `weather-alert-service` (`WeatherUpdatedListener`) | Asynchrone (RabbitMQ, `weatherwise.events`) | Routing key `weather.updated` → queue `weather-alert.weather.updated.queue` (+ DLQ `weather-alert.weather.updated.dlq`), idempotent (`processed_events`) |
+| `air-quality-service` | `weather-alert-service` (`AirQualityDegradedListener`) | Asynchrone (RabbitMQ, `weatherwise.events`) | Routing key `airquality.degraded` → queue `weather-alert.airquality.degraded.queue` (+ DLQ `weather-alert.airquality.degraded.dlq`), idempotent (`processed_events`) |
+| `weather-alert-service` (`AlertEventPublisher`) | Autres services abonnés (ex. `trip-planner-service`) | Asynchrone (RabbitMQ, `weatherwise.events`) | Routing key `alert.triggered` (`AlertTriggeredMessage`), publié après commit si `RABBITMQ_ENABLED=true` |
+
+## Messagerie asynchrone (RabbitMQ — convention WeatherWise)
+Aligné sur la topologie partagée avec `weather-data-service` et `air-quality-service` :
+- **Exchange partagé :** `weatherwise.events` (`topic`, durable) et **DLX :** `weatherwise.dlx` (`direct`, durable)
+- **Queues consommées :** `weather-alert.weather.updated.queue` (`weather.updated`) et `weather-alert.airquality.degraded.queue` (`airquality.degraded`), chacune avec sa DLQ et 3 tentatives de retry avant mise en DLQ.
+- **Événement publié :** `alert.triggered` sur `weatherwise.events` après commit en base.
+- **Idempotence :** table JPA `processed_events` (`event_id`) pour éviter de traiter deux fois un message redélivré.
+- **Désactivé par défaut en solo (`RABBITMQ_ENABLED=false`)** pour que le service démarre et garde `/actuator/health` à `UP` sans broker local.
+- **Activer avec RabbitMQ lancé :** passer `RABBITMQ_ENABLED=true` (et optionnellement `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD`).
 
 ## Détection planifiée (`@Scheduled`)
 `AlertDetectionScheduler` s'exécute périodiquement pour chaque couple distinct `(ville, paramètre)` des règles actives :
@@ -85,7 +97,7 @@ Variables d'environnement configurables :
 - `FEIGN_CONNECT_TIMEOUT_MS` (défaut `3000`), `FEIGN_READ_TIMEOUT_MS` (défaut `5000`)
 
 ## Tester
-- Tests automatisés (sans Keycloak ni PostgreSQL) : `.\mvnw.cmd test` (10 tests).
+- Tests automatisés (sans Keycloak, sans RabbitMQ ni PostgreSQL) : `.\mvnw.cmd test` (18 tests).
 - Postman : importer `WeatherAlert.postman_collection.json`, renseigner les variables `userToken` (jeton `amine`) et `adminToken` (jeton `ahmed`), puis exécuter les dossiers dans l'ordre.
 
 ## Eureka (découverte de services)

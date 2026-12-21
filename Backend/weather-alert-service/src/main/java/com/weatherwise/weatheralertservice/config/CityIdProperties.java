@@ -36,4 +36,16 @@ public class CityIdProperties {
         }
         return null;
     }
+
+    public String resolveCityName(Long cityId) {
+        if (cityId == null) {
+            return null;
+        }
+        for (Map.Entry<String, Long> entry : cities.entrySet()) {
+            if (cityId.equals(entry.getValue())) {
+                return entry.getKey().trim();
+            }
+        }
+        return null;
+    }
 }

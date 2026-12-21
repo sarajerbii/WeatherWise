@@ -5,6 +5,7 @@ import com.weatherwise.weatheralertservice.model.AlertRule;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface AlertRuleRepository extends JpaRepository<AlertRule, Long> {
 
@@ -13,4 +14,6 @@ public interface AlertRuleRepository extends JpaRepository<AlertRule, Long> {
     List<AlertRule> findByActiveTrue();
 
     List<AlertRule> findByActiveTrueAndParameterAndCityNameIgnoreCase(WeatherParameter parameter, String cityName);
+
+    Optional<AlertRule> findFirstByActiveTrueAndCityId(Long cityId);
 }

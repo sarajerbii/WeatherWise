@@ -29,6 +29,21 @@ spring:
       mail.smtp.connectiontimeout: 5000
       mail.smtp.timeout: 5000
       mail.smtp.writetimeout: 5000
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    connection-timeout: 3s
+    listener:
+      simple:
+        auto-startup: ${RABBITMQ_ENABLED:false}
+        missing-queues-fatal: false
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 2000ms
   cloud:
     openfeign:
       circuitbreaker:
@@ -79,6 +94,8 @@ management:
   health:
     mail:
       enabled: false
+    rabbit:
+      enabled: false
   info:
     env:
       enabled: true
@@ -110,3 +127,21 @@ app:
     sfax: 2
     sousse: 3
     paris: 4
+  rabbitmq:
+    enabled: ${RABBITMQ_ENABLED:false}
+
+# ---------- RabbitMQ (convention partagee WeatherWise) ----------
+weatherwise:
+  rabbitmq:
+    exchange: ${WEATHERWISE_RABBITMQ_EXCHANGE:weatherwise.events}
+    dlx: ${WEATHERWISE_RABBITMQ_DLX:weatherwise.dlx}
+    routing-key:
+      weather-updated: weather.updated
+      air-quality-degraded: airquality.degraded
+      alert-triggered: alert.triggered
+    queue:
+      weather-updated: weather-alert.weather.updated.queue
+      air-quality-degraded: weather-alert.airquality.degraded.queue
+    dlq:
+      weather-updated: weather-alert.weather.updated.dlq
+      air-quality-degraded: weather-alert.airquality.degraded.dlq
