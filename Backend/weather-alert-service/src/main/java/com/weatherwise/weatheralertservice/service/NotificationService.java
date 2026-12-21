@@ -4,8 +4,10 @@ import com.weatherwise.weatheralertservice.enums.DeliveryStatus;
 import com.weatherwise.weatheralertservice.enums.NotificationChannel;
 import com.weatherwise.weatheralertservice.event.AlertTriggeredEvent;
 import com.weatherwise.weatheralertservice.model.AlertNotification;
+import com.weatherwise.weatheralertservice.model.UserPreferenceCache;
 import com.weatherwise.weatheralertservice.model.WeatherAlert;
 import com.weatherwise.weatheralertservice.repository.AlertNotificationRepository;
+import com.weatherwise.weatheralertservice.repository.UserPreferenceCacheRepository;
 import com.weatherwise.weatheralertservice.repository.WeatherAlertRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,6 +35,7 @@ public class NotificationService {
     private final JavaMailSender mailSender;
     private final WeatherAlertRepository alertRepository;
     private final AlertNotificationRepository notificationRepository;
+    private final UserPreferenceCacheRepository preferenceCacheRepository;
 
     @Value("${app.mail.from}")
     private String from;
@@ -43,6 +46,15 @@ public class NotificationService {
         WeatherAlert alert = alertRepository.findById(event.alertId()).orElse(null);
         if (alert == null) {
             return;
+        }
+        String userId = alert.getRule() != null ? alert.getRule().getUserId() : null;
+        if (userId != null) {
+            UserPreferenceCache prefs = preferenceCacheRepository.findById(userId).orElse(null);
+            if (prefs != null && !prefs.isNotificationsEnabled()) {
+                log.info("Notifications desactivees pour l'utilisateur '{}' (preference locale) : e-mail non envoye pour l'alerte {}.",
+                        userId, alert.getId());
+                return;
+            }
         }
 
         AlertNotification notification = new AlertNotification();
