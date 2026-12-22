@@ -10,9 +10,11 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import tn.esprit.weatherdataservice.dto.ObservationDetails;
 import tn.esprit.weatherdataservice.dto.WeatherObservationRequest;
 import tn.esprit.weatherdataservice.dto.WeatherObservationResponse;
 import tn.esprit.weatherdataservice.service.WeatherObservationService;
+
 @RestController
 @RequestMapping("/api/weather/observations")
 public class WeatherObservationController {
@@ -25,6 +27,16 @@ public class WeatherObservationController {
         var saved = service.create(r);
         return ResponseEntity.created(URI.create("/api/weather/observations/" + saved.id()))
                 .body(WeatherObservationResponse.from(saved));
+    }
+
+    @GetMapping("/latest")
+    public WeatherObservationResponse latest(@RequestParam Long cityId) {
+        return WeatherObservationResponse.from(service.latest(cityId));
+    }
+
+    @GetMapping("/{id}/details")
+    public ObservationDetails details(@PathVariable String id) {
+        return service.details(id);
     }
 
     @GetMapping("/{id}")
