@@ -25,12 +25,14 @@ public class PreferencesProducer {
 
     public void envoyerPreferencesModifiees(PreferencesUpdatedEvent event) {
         try {
+
             String message = objectMapper.writeValueAsString(event);
 
             rabbitTemplate.convertAndSend(RabbitMQConfig.PREFERENCES_UPDATED_QUEUE, message);
 
             log.info("Evenement envoye a RabbitMQ [{}] : {}", RabbitMQConfig.PREFERENCES_UPDATED_QUEUE, message);
         } catch (JsonProcessingException | AmqpException e) {
+            // Les preferences sont deja enregistrees : une panne de RabbitMQ ne doit pas faire echouer la requete
             log.error("Impossible de publier {} : {}", RabbitMQConfig.PREFERENCES_UPDATED_QUEUE, e.getMessage());
         }
     }

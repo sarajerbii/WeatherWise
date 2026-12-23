@@ -71,10 +71,10 @@ public class UserPreferenceController {
 
     /**
      * GET /api/preferences/{userId} : lecture inter-services (utilisée par le Weather-Alert-Service).
-     * Réservé au rôle admin : 200 · 401 · 403 · 404.
+     * Réservé au rôle ADMIN ou à un service autorisé (token de service, ex. weather-alert-service) :
+     * 200 · 401 · 403 · 404.
      */
-    @PreAuthorize("hasRole('ADMIN')")
-    @GetMapping("/{userId}")
+    @PreAuthorize("hasRole('ADMIN') or authentication.token.claims['azp'] == 'weather-alert-service'")    @GetMapping("/{userId}")
     public UserPreferenceResponse getByUserId(@PathVariable String userId) {
         return service.getByUserId(userId);
     }

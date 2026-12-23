@@ -17,8 +17,11 @@ public class SecurityConfig {
                 // API REST sécurisée par token : pas de CSRF
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
-                        // Autoriser Swagger et Actuator
-                        .requestMatchers("/actuator/**").permitAll()
+                        // Actuator (santé pour Eureka) et page d'erreur
+                        .requestMatchers("/actuator/**", "/error").permitAll()
+                        // Guide Keycloak de l'équipe : /api/preferences/** exige le rôle USER
+                        // (les rôles ADMIN et les comptes de service du realm incluent USER)
+                        .requestMatchers("/api/preferences/**").hasRole("USER")
                         // Toutes les autres requêtes nécessitent un token
                         .anyRequest().authenticated()
                 )

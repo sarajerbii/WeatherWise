@@ -10,6 +10,7 @@ public record FavoriteCityResponse(
         CityResponse city
 ) {
 
+    /** Vrai si ce favori désigne la ville donnée (identifiant de la ville = city.id). */
     public boolean refersTo(Long wantedCityId) {
         return wantedCityId != null && city != null && wantedCityId.equals(city.id());
     }
