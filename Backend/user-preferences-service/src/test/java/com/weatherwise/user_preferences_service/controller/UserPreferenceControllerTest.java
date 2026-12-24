@@ -15,7 +15,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.weatherwise.user_preferences_service.dto.UserPreferenceRequest;
 import com.weatherwise.user_preferences_service.dto.UserPreferenceResponse;
 import com.weatherwise.user_preferences_service.enums.Language;
-import com.weatherwise.user_preferences_service.enums.NotificationChannel;
 import com.weatherwise.user_preferences_service.enums.TemperatureUnit;
 import com.weatherwise.user_preferences_service.enums.WindSpeedUnit;
 import com.weatherwise.user_preferences_service.exception.CityNotInFavoritesException;
@@ -36,10 +35,7 @@ import org.springframework.security.web.method.annotation.AuthenticationPrincipa
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-/**
- * Test de la couche web seule (MockMvc standalone) : ni MySQL, ni Keycloak, ni contexte Spring complet.
- * L'utilisateur courant est simulé par un JWT (claim "sub" = user-1) placé dans le SecurityContext.
- */
+
 @ExtendWith(MockitoExtension.class)
 class UserPreferenceControllerTest {
 
@@ -50,7 +46,6 @@ class UserPreferenceControllerTest {
               "temperatureUnit": "FAHRENHEIT",
               "windSpeedUnit": "MPH",
               "language": "EN",
-              "notificationChannel": "EMAIL",
               "notificationsEnabled": false
             }
             """;
@@ -79,7 +74,7 @@ class UserPreferenceControllerTest {
 
     private static UserPreferenceResponse sample() {
         return new UserPreferenceResponse(1L, USER_ID, TemperatureUnit.CELSIUS, WindSpeedUnit.KM_H,
-                Language.FR, NotificationChannel.EMAIL, true, null);
+                Language.FR, true, null);
     }
 
     @Test
@@ -122,7 +117,6 @@ class UserPreferenceControllerTest {
                 {
                   "temperatureUnit": "CELSIUS",
                   "windSpeedUnit": "KM_H",
-                  "notificationChannel": "EMAIL",
                   "notificationsEnabled": true
                 }
                 """;
@@ -173,7 +167,7 @@ class UserPreferenceControllerTest {
     @Test
     void setDefaultCity_returns200() throws Exception {
         UserPreferenceResponse withCity = new UserPreferenceResponse(1L, USER_ID, TemperatureUnit.CELSIUS,
-                WindSpeedUnit.KM_H, Language.FR, NotificationChannel.EMAIL, true, 5L);
+                WindSpeedUnit.KM_H, Language.FR, true, 5L);
         when(service.updateDefaultCity(USER_ID, 5L)).thenReturn(withCity);
 
         mockMvc.perform(patch("/api/preferences/me/default-city")

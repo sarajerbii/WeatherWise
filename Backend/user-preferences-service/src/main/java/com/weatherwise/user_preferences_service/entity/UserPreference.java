@@ -1,7 +1,6 @@
 package com.weatherwise.user_preferences_service.entity;
 
 import com.weatherwise.user_preferences_service.enums.Language;
-import com.weatherwise.user_preferences_service.enums.NotificationChannel;
 import com.weatherwise.user_preferences_service.enums.TemperatureUnit;
 import com.weatherwise.user_preferences_service.enums.WindSpeedUnit;
 import jakarta.persistence.Column;
@@ -14,12 +13,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
-/**
- * Préférences d'un utilisateur.
- * <p>
- * L'utilisateur n'est pas stocké ici : il est référencé uniquement par son identifiant
- * Keycloak (claim {@code sub} du JWT), sans clé étrangère entre bases et sans mot de passe.
- */
+
 @Entity
 @Table(
         name = "user_preferences",
@@ -47,10 +41,6 @@ public class UserPreference {
     @Column(name = "language", nullable = false, length = 10)
     private Language language;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "notification_channel", nullable = false, length = 20)
-    private NotificationChannel notificationChannel;
-
     @Column(name = "notifications_enabled", nullable = false)
     private boolean notificationsEnabled;
 
@@ -69,7 +59,6 @@ public class UserPreference {
         p.temperatureUnit = TemperatureUnit.CELSIUS;
         p.windSpeedUnit = WindSpeedUnit.KM_H;
         p.language = Language.FR;
-        p.notificationChannel = NotificationChannel.EMAIL;
         p.notificationsEnabled = true;
         return p;
     }
@@ -104,14 +93,6 @@ public class UserPreference {
 
     public void setLanguage(Language language) {
         this.language = language;
-    }
-
-    public NotificationChannel getNotificationChannel() {
-        return notificationChannel;
-    }
-
-    public void setNotificationChannel(NotificationChannel notificationChannel) {
-        this.notificationChannel = notificationChannel;
     }
 
     public boolean isNotificationsEnabled() {

@@ -11,7 +11,6 @@ import static org.mockito.Mockito.verify;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.weatherwise.user_preferences_service.dto.PreferencesUpdatedEvent;
 import com.weatherwise.user_preferences_service.enums.Language;
-import com.weatherwise.user_preferences_service.enums.NotificationChannel;
 import com.weatherwise.user_preferences_service.enums.TemperatureUnit;
 import com.weatherwise.user_preferences_service.enums.WindSpeedUnit;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,7 +31,7 @@ class PreferencesProducerTest {
     private PreferencesProducer producer;
 
     private final PreferencesUpdatedEvent event = new PreferencesUpdatedEvent(
-            "user-1", TemperatureUnit.FAHRENHEIT, WindSpeedUnit.MPH, Language.EN, NotificationChannel.EMAIL, false);
+            "user-1", TemperatureUnit.FAHRENHEIT, WindSpeedUnit.MPH, Language.EN, false);
 
     @BeforeEach
     void setUp() {

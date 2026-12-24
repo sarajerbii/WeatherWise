@@ -15,7 +15,6 @@ import com.weatherwise.user_preferences_service.dto.UserPreferenceRequest;
 import com.weatherwise.user_preferences_service.dto.UserPreferenceResponse;
 import com.weatherwise.user_preferences_service.entity.UserPreference;
 import com.weatherwise.user_preferences_service.enums.Language;
-import com.weatherwise.user_preferences_service.enums.NotificationChannel;
 import com.weatherwise.user_preferences_service.enums.TemperatureUnit;
 import com.weatherwise.user_preferences_service.enums.WindSpeedUnit;
 import com.weatherwise.user_preferences_service.exception.CityNotInFavoritesException;
@@ -62,7 +61,6 @@ class UserPreferenceServiceTest {
         assertThat(result.temperatureUnit()).isEqualTo(TemperatureUnit.CELSIUS);
         assertThat(result.windSpeedUnit()).isEqualTo(WindSpeedUnit.KM_H);
         assertThat(result.language()).isEqualTo(Language.FR);
-        assertThat(result.notificationChannel()).isEqualTo(NotificationChannel.EMAIL);
         assertThat(result.notificationsEnabled()).isTrue();
         assertThat(result.defaultCityId()).isNull();
         verify(repository).save(any(UserPreference.class));
@@ -101,7 +99,7 @@ class UserPreferenceServiceTest {
         when(repository.findByUserId(USER_ID)).thenReturn(Optional.of(UserPreference.defaultsFor(USER_ID)));
         when(repository.save(any(UserPreference.class))).thenAnswer(inv -> inv.getArgument(0));
         UserPreferenceRequest request = new UserPreferenceRequest(
-                TemperatureUnit.FAHRENHEIT, WindSpeedUnit.MPH, Language.AR, NotificationChannel.EMAIL, false);
+                TemperatureUnit.FAHRENHEIT, WindSpeedUnit.MPH, Language.AR, false);
 
         UserPreferenceResponse result = service.replace(USER_ID, request);
 
@@ -116,7 +114,7 @@ class UserPreferenceServiceTest {
         when(repository.findByUserId(USER_ID)).thenReturn(Optional.empty());
         when(repository.save(any(UserPreference.class))).thenAnswer(inv -> inv.getArgument(0));
         UserPreferenceRequest request = new UserPreferenceRequest(
-                TemperatureUnit.FAHRENHEIT, WindSpeedUnit.M_S, Language.EN, NotificationChannel.EMAIL, true);
+                TemperatureUnit.FAHRENHEIT, WindSpeedUnit.M_S, Language.EN, true);
 
         UserPreferenceResponse result = service.replace(USER_ID, request);
 
@@ -165,7 +163,7 @@ class UserPreferenceServiceTest {
         when(repository.findByUserId(USER_ID)).thenReturn(Optional.of(UserPreference.defaultsFor(USER_ID)));
         when(repository.save(any(UserPreference.class))).thenAnswer(inv -> inv.getArgument(0));
         UserPreferenceRequest request = new UserPreferenceRequest(
-                TemperatureUnit.FAHRENHEIT, WindSpeedUnit.MPH, Language.EN, NotificationChannel.EMAIL, false);
+                TemperatureUnit.FAHRENHEIT, WindSpeedUnit.MPH, Language.EN, false);
 
         service.replace(USER_ID, request);
 

@@ -14,11 +14,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Logique métier des préférences : CRUD + communications avec les autres microservices
- * (Feign vers City & Favorites, RabbitMQ vers Weather-Alert).
- * Chaque méthode reçoit l'identifiant Keycloak de l'utilisateur ({@code userId}).
- */
+
 @Service
 @Transactional
 public class UserPreferenceService {
@@ -57,7 +53,6 @@ public class UserPreferenceService {
         preference.setTemperatureUnit(request.temperatureUnit());
         preference.setWindSpeedUnit(request.windSpeedUnit());
         preference.setLanguage(request.language());
-        preference.setNotificationChannel(request.notificationChannel());
         preference.setNotificationsEnabled(request.notificationsEnabled());
         UserPreference saved = repository.save(preference);
         preferencesProducer.envoyerPreferencesModifiees(PreferencesUpdatedEvent.from(saved));
