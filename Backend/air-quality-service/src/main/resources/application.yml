@@ -25,16 +25,16 @@ spring:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/weatherwise}
           jwk-set-uri: ${KEYCLOAK_JWKS_URI:http://localhost:8180/realms/weatherwise/protocol/openid-connect/certs}
-      # Client Credentials pour les appels inter-services (CityClient -> city-favorites-service)
+      # Client Credentials pour les appels inter-services (compte de service "air-quality-service")
       client:
         registration:
-          weatherwise-services:
-            client-id: weatherwise-services
-            client-secret: ${WEATHERWISE_SERVICES_SECRET:}
+          air-quality-service:
+            client-id: air-quality-service
+            client-secret: ${AIR_QUALITY_SERVICE_SECRET:}
             authorization-grant-type: client_credentials
             scope: openid
         provider:
-          weatherwise-services:
+          air-quality-service:
             authorization-uri: ${KEYCLOAK_AUTH_URI:http://localhost:8180/realms/weatherwise/protocol/openid-connect/auth}
             token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:8180/realms/weatherwise/protocol/openid-connect/token}
             jwks-uri: ${KEYCLOAK_JWKS_URI:http://localhost:8180/realms/weatherwise/protocol/openid-connect/certs}

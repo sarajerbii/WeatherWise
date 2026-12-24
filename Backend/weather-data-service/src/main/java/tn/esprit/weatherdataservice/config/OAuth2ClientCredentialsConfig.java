@@ -9,7 +9,7 @@ import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizedCli
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
 
 /**
- * Permet d'obtenir des jetons Client Credentials (client « weatherwise-services »)
+ * Permet d'obtenir des jetons Client Credentials (client « weather-data-service »)
  * pour les appels Feign inter-services (CityClient -> city-favorites-service) :
  * les ecoutes RabbitMQ n'ont pas d'utilisateur, donc pas de JWT a relayer.
  */

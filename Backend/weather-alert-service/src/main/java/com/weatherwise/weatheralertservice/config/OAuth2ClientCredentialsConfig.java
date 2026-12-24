@@ -9,7 +9,7 @@ import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizedCli
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
 
 /**
- * Permet d'obtenir des jetons Client Credentials (client « weatherwise-services »)
+ * Permet d'obtenir des jetons Client Credentials (client « weather-alert-service »)
  * pour les appels Feign inter-services : le scheduler n'a pas d'utilisateur,
  * donc pas de jeton utilisateur a relayer.
  */

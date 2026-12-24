@@ -157,7 +157,7 @@ services:
       KEYCLOAK_AUTH_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/auth
       KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/token
       KEYCLOAK_USERINFO_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/userinfo
-      WEATHERWISE_SERVICES_SECRET: ${WEATHERWISE_SERVICES_SECRET:-}
+      WEATHER_DATA_SERVICE_SECRET: ${WEATHER_DATA_SERVICE_SECRET:-}
     networks:
       - weatherwise-net
     depends_on:
@@ -193,7 +193,7 @@ services:
       KEYCLOAK_AUTH_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/auth
       KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/token
       KEYCLOAK_USERINFO_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/userinfo
-      WEATHERWISE_SERVICES_SECRET: ${WEATHERWISE_SERVICES_SECRET:-}
+      WEATHER_ALERT_SERVICE_SECRET: ${WEATHER_ALERT_SERVICE_SECRET:-}
     networks:
       - weatherwise-net
     depends_on:
@@ -229,7 +229,7 @@ services:
       KEYCLOAK_AUTH_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/auth
       KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/token
       KEYCLOAK_USERINFO_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/userinfo
-      WEATHERWISE_SERVICES_SECRET: ${WEATHERWISE_SERVICES_SECRET:-}
+      CITY_FAVORITES_SERVICE_SECRET: ${CITY_FAVORITES_SERVICE_SECRET:-}
     networks:
       - weatherwise-net
     depends_on:
@@ -261,7 +261,7 @@ services:
       KEYCLOAK_AUTH_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/auth
       KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/token
       KEYCLOAK_USERINFO_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/userinfo
-      WEATHERWISE_SERVICES_SECRET: ${WEATHERWISE_SERVICES_SECRET:-}
+      AIR_QUALITY_SERVICE_SECRET: ${AIR_QUALITY_SERVICE_SECRET:-}
     networks:
       - weatherwise-net
     depends_on:

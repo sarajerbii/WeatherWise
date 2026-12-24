@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
  * (ex. Trip-Planner vers Weather-Data). Sans lui, l'appel recoit un 401 des que le service appele est protege.
  *
  * Valable pour un appel synchrone dans la requete HTTP d'origine. Un listener RabbitMQ n'a pas d'utilisateur :
- * il doit utiliser un jeton Client Credentials du client « weatherwise-services ».
+ * il doit utiliser un jeton Client Credentials obtenu avec le client propre au service (ex. « weather-data-service »).
  */
 @Component
 public class BearerTokenRelayInterceptor implements RequestInterceptor {

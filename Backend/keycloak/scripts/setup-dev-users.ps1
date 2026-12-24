@@ -32,14 +32,14 @@ $h = @{ Authorization = "Bearer $adminToken" }
 $base = "$KeycloakUrl/admin/realms/$Realm"
 
 function New-DevUser($username, $first, $last, $role) {
-  $existing = @(Invoke-RestMethod -Headers $h -Uri "$base/users?username=$username&exact=true")
+  $existing = @(Invoke-RestMethod -Headers $h -Uri "$base/users?username=$username&exact=true" | Where-Object { $_ -and $_.id })
   if ($existing.Count -gt 0) {
     $id = $existing[0].id
     Write-Host "Utilisateur $username deja present."
   } else {
     $body = @{ username = $username; email = "$username@weatherwise.local"; firstName = $first; lastName = $last; enabled = $true; emailVerified = $true } | ConvertTo-Json
     Invoke-RestMethod -Method Post -Headers $h -ContentType "application/json" -Uri "$base/users" -Body $body | Out-Null
-    $id = @(Invoke-RestMethod -Headers $h -Uri "$base/users?username=$username&exact=true")[0].id
+    $id = @(Invoke-RestMethod -Headers $h -Uri "$base/users?username=$username&exact=true" | Where-Object { $_ -and $_.id })[0].id
     Write-Host "Utilisateur $username cree."
   }
   $cred = @{ type = "password"; value = $UserPassword; temporary = $false } | ConvertTo-Json

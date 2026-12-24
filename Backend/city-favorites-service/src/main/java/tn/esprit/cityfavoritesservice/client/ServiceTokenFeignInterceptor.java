@@ -11,7 +11,7 @@ import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
 import org.springframework.stereotype.Component;
 
 /**
- * Ajoute un jeton Client Credentials (client « weatherwise-services ») aux appels Feign
+ * Ajoute un jeton Client Credentials (client « city-favorites-service ») aux appels Feign
  * vers les microservices proteges (weather-data-service). Le compte de service porte le
  * rôle USER, suffisant pour les endpoints GET.
  */
@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
 public class ServiceTokenFeignInterceptor implements RequestInterceptor {
 
     private static final Logger log = LoggerFactory.getLogger(ServiceTokenFeignInterceptor.class);
-    private static final String REGISTRATION_ID = "weatherwise-services";
+    private static final String REGISTRATION_ID = "city-favorites-service";
 
     private final OAuth2AuthorizedClientManager authorizedClientManager;
 

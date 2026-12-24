@@ -1,41 +1,93 @@
 {
   "realm": "weatherwise",
+  "displayName": "WeatherWise",
   "enabled": true,
+  "sslRequired": "external",
   "registrationAllowed": true,
   "registrationEmailAsUsername": false,
-  "rememberMe": true,
-  "verifyEmail": false,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
   "resetPasswordAllowed": true,
+  "rememberMe": true,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "defaultSignatureAlgorithm": "RS256",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "defaultRole": {
+    "name": "default-roles-weatherwise",
+    "description": "${role_default-roles}",
+    "composite": true,
+    "clientRole": false
+  },
   "roles": {
     "realm": [
       {
+        "name": "uma_authorization",
+        "description": "${role_uma_authorization}",
+        "composite": false
+      },
+      {
+        "name": "offline_access",
+        "description": "${role_offline-access}",
+        "composite": false
+      },
+      {
         "name": "USER",
-        "description": "Standard WeatherWise authenticated user"
+        "description": "Utilisateur authentifie : consulte la meteo, gere ses favoris, alertes, preferences et voyages"
       },
       {
         "name": "ADMIN",
-        "description": "WeatherWise administrator (supervision, recommendation rules, cache refresh)"
+        "description": "Administrateur : gere les regles, actualise les donnees, supervise les alertes (herite de USER)",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "USER"
+          ]
+        }
+      },
+      {
+        "name": "default-roles-weatherwise",
+        "description": "${role_default-roles}",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "offline_access",
+            "uma_authorization",
+            "USER"
+          ]
+        }
       }
     ]
   },
-  "defaultRoles": ["USER"],
+  "groups": [
+    {
+      "name": "users",
+      "realmRoles": [
+        "USER"
+      ]
+    }
+  ],
+  "defaultGroups": [
+    "/users"
+  ],
   "clients": [
     {
       "clientId": "weatherwise-frontend",
-      "name": "WeatherWise Angular Frontend",
+      "name": "WeatherWise - application Angular",
+      "description": "Client public : flux Authorization Code avec PKCE (aucun secret dans le navigateur)",
       "enabled": true,
+      "protocol": "openid-connect",
       "publicClient": true,
       "standardFlowEnabled": true,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
-      "protocol": "openid-connect",
+      "serviceAccountsEnabled": false,
       "rootUrl": "http://localhost:4200",
       "baseUrl": "/",
       "redirectUris": [
-        "http://localhost:4200/*",
-        "http://localhost:4200/auth/callback"
+        "http://localhost:4200/*"
       ],
       "webOrigins": [
         "http://localhost:4200"
@@ -44,12 +96,398 @@
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "http://localhost:4200/*"
       },
+      "fullScopeAllowed": true,
       "defaultClientScopes": [
         "web-origins",
         "acr",
         "profile",
         "roles",
         "email"
+      ],
+      "optionalClientScopes": [
+        "address",
+        "phone",
+        "offline_access",
+        "microprofile-jwt"
+      ]
+    },
+    {
+      "clientId": "weatherwise-postman",
+      "name": "WeatherWise - client de test (Postman, scripts)",
+      "description": "Client confidentiel pour obtenir des jetons d'utilisateurs de test (mot de passe). Le secret est genere par Keycloak : il n'est pas dans ce fichier.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "address",
+        "phone",
+        "offline_access",
+        "microprofile-jwt"
+      ]
+    },
+    {
+      "clientId": "weatherwise-services",
+      "name": "WeatherWise - appels entre microservices",
+      "description": "Client confidentiel, flux Client Credentials (atelier Gateway) : jeton d'un service sans utilisateur, par exemple pour un listener RabbitMQ qui appelle un autre service. Secret genere par Keycloak.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "address",
+        "phone",
+        "offline_access",
+        "microprofile-jwt"
+      ]
+    },
+    {
+      "clientId": "gateway",
+      "name": "WeatherWise - API Gateway",
+      "description": "Client confidentiel de la passerelle : compte de service pour les appels sortants",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "address",
+        "phone",
+        "offline_access",
+        "microprofile-jwt"
+      ]
+    },
+    {
+      "clientId": "weather-data-service",
+      "name": "WeatherWise - Weather-Data-Service",
+      "description": "Compte de service Weather-Data : appels inter-services (ex. GET /api/cities/{id})",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "address",
+        "phone",
+        "offline_access",
+        "microprofile-jwt"
+      ]
+    },
+    {
+      "clientId": "weather-alert-service",
+      "name": "WeatherWise - Weather-Alert-Service",
+      "description": "Compte de service Weather-Alert : appels Feign vers Weather-Data et Air-Quality",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "address",
+        "phone",
+        "offline_access",
+        "microprofile-jwt"
+      ]
+    },
+    {
+      "clientId": "air-quality-service",
+      "name": "WeatherWise - Air-Quality-Service",
+      "description": "Compte de service Air-Quality : appels vers City-Favorites",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "address",
+        "phone",
+        "offline_access",
+        "microprofile-jwt"
+      ]
+    },
+    {
+      "clientId": "city-favorites-service",
+      "name": "WeatherWise - City-Favorites-Service",
+      "description": "Compte de service City-Favorites : appels vers Weather-Data (meteo des favoris)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "address",
+        "phone",
+        "offline_access",
+        "microprofile-jwt"
+      ]
+    },
+    {
+      "clientId": "user-preferences-service",
+      "name": "WeatherWise - User-Preferences-Service",
+      "description": "Compte de service User-Preferences : reserve aux appels M2M futurs",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "address",
+        "phone",
+        "offline_access",
+        "microprofile-jwt"
+      ]
+    },
+    {
+      "clientId": "trip-planner-service",
+      "name": "WeatherWise - Trip-Planner-Service",
+      "description": "Compte de service Trip-Planner : reserve au futur microservice",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "address",
+        "phone",
+        "offline_access",
+        "microprofile-jwt"
+      ]
+    },
+    {
+      "clientId": "forecast-service",
+      "name": "WeatherWise - Forecast-Service",
+      "description": "Compte de service Forecast : reserve si le module previsions est extrait",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "address",
+        "phone",
+        "offline_access",
+        "microprofile-jwt"
+      ]
+    },
+    {
+      "clientId": "weather-insights-service",
+      "name": "WeatherWise - Weather-Insights-Service",
+      "description": "Compte de service Weather-Insights (Django) : reserve aux appels M2M futurs",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "address",
+        "phone",
+        "offline_access",
+        "microprofile-jwt"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-weatherwise-services",
+      "enabled": true,
+      "serviceAccountClientId": "weatherwise-services",
+      "realmRoles": [
+        "USER"
+      ]
+    },
+    {
+      "username": "service-account-gateway",
+      "enabled": true,
+      "serviceAccountClientId": "gateway",
+      "realmRoles": [
+        "USER"
+      ]
+    },
+    {
+      "username": "service-account-weather-data-service",
+      "enabled": true,
+      "serviceAccountClientId": "weather-data-service",
+      "realmRoles": [
+        "USER"
+      ]
+    },
+    {
+      "username": "service-account-weather-alert-service",
+      "enabled": true,
+      "serviceAccountClientId": "weather-alert-service",
+      "realmRoles": [
+        "USER"
+      ]
+    },
+    {
+      "username": "service-account-air-quality-service",
+      "enabled": true,
+      "serviceAccountClientId": "air-quality-service",
+      "realmRoles": [
+        "USER"
+      ]
+    },
+    {
+      "username": "service-account-city-favorites-service",
+      "enabled": true,
+      "serviceAccountClientId": "city-favorites-service",
+      "realmRoles": [
+        "USER"
+      ]
+    },
+    {
+      "username": "service-account-user-preferences-service",
+      "enabled": true,
+      "serviceAccountClientId": "user-preferences-service",
+      "realmRoles": [
+        "USER"
+      ]
+    },
+    {
+      "username": "service-account-trip-planner-service",
+      "enabled": true,
+      "serviceAccountClientId": "trip-planner-service",
+      "realmRoles": [
+        "USER"
+      ]
+    },
+    {
+      "username": "service-account-forecast-service",
+      "enabled": true,
+      "serviceAccountClientId": "forecast-service",
+      "realmRoles": [
+        "USER"
+      ]
+    },
+    {
+      "username": "service-account-weather-insights-service",
+      "enabled": true,
+      "serviceAccountClientId": "weather-insights-service",
+      "realmRoles": [
+        "USER"
       ]
     }
   ]

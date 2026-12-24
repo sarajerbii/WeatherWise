@@ -11,7 +11,7 @@ import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
 import org.springframework.stereotype.Component;
 
 /**
- * Ajoute un jeton Client Credentials (client « weatherwise-services ») aux appels Feign
+ * Ajoute un jeton Client Credentials (client « weather-data-service ») aux appels Feign
  * vers les microservices proteges (city-favorites-service). Utilise depuis les listeners
  * RabbitMQ, qui s'executent sans contexte utilisateur : il n'y a donc pas de JWT a relayer.
  * Si Keycloak est indisponible, l'appel part sans jeton et le repli sur les donnees de
@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
 public class ServiceTokenFeignInterceptor implements RequestInterceptor {
 
     private static final Logger log = LoggerFactory.getLogger(ServiceTokenFeignInterceptor.class);
-    private static final String REGISTRATION_ID = "weatherwise-services";
+    private static final String REGISTRATION_ID = "weather-data-service";
 
     private final OAuth2AuthorizedClientManager authorizedClientManager;
 

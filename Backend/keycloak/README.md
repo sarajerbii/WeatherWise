@@ -31,10 +31,23 @@ keycloak/
 | Durée d'un jeton | 5 minutes |
 | Client `weatherwise-frontend` | **Public**, flux Authorization Code avec **PKCE obligatoire** (S256), redirections `http://localhost:4200/*` : c'est le client d'Angular |
 | Client `weatherwise-postman` | Confidentiel, **mot de passe utilisateur** (Direct Access Grants) : sert à obtenir un jeton d'utilisateur de test dans Postman ou les scripts. Secret généré par Keycloak. |
-| Client `weatherwise-services` | Confidentiel, **Client Credentials** (comme le client `gateway` de l'atelier 2) : jeton d'un service sans utilisateur, compte de service avec le rôle `USER` |
-| Utilisateurs | Aucun dans le fichier (pas de mot de passe dans le dépôt) : ils sont créés par `setup-dev-users` |
+| Client `weatherwise-services` | Confidentiel, **Client Credentials** : jeton partagé d'un service sans utilisateur (fallback / exemples Postman) |
+| Clients par microservice | `gateway`, `weather-data-service`, `weather-alert-service`, `air-quality-service`, `city-favorites-service`, `user-preferences-service`, `trip-planner-service`, `forecast-service`, `weather-insights-service` : confidentiels, **Client Credentials**, chacun avec son compte de service `service-account-<clientId>` portant le rôle `USER`. Chaque service Spring utilise **son propre client** (secret : `<CLIENT_ID>_SECRET`, ex. `WEATHER_DATA_SERVICE_SECRET`) |
+| Groupe `users` | Groupe par défaut (`defaultGroups`) : tout nouvel utilisateur inscrit reçoit le rôle `USER` automatiquement |
+| Utilisateurs | Les comptes de service sont dans le fichier ; les utilisateurs métier sont créés par `setup-dev-users` (pas de mot de passe dans le dépôt) |
 
 Différences avec les ateliers : rôles **de realm** en majuscules (le jeton contient `realm_access.roles`), client public avec PKCE pour le front, Keycloak sur le port **8180** (le 8080 est celui de la Gateway), émetteur des jetons fixé à `http://localhost:8180`.
+
+**Secrets des clients de service.** Keycloak génère un secret à l'import (aucun secret dans le dépôt). Dans la console (`http://localhost:8180`, Clients → `<client>` → Credentials → Client secret), récupérez-les puis renseignez `Backend/.env` (modèle : `Backend/.env.example`) :
+
+| Service consommateur | Client Keycloak | Variable |
+|---|---|---|
+| Weather-Data-Service | `weather-data-service` | `WEATHER_DATA_SERVICE_SECRET` |
+| Weather-Alert-Service | `weather-alert-service` | `WEATHER_ALERT_SERVICE_SECRET` |
+| City & Favorites-Service | `city-favorites-service` | `CITY_FAVORITES_SERVICE_SECRET` |
+| Air-Quality-Service | `air-quality-service` | `AIR_QUALITY_SERVICE_SECRET` |
+
+Les clients `gateway`, `user-preferences-service`, `trip-planner-service`, `forecast-service` et `weather-insights-service` sont déjà prêts dans le realm pour les évolutions futures (aucun secret à fournir aujourd'hui).
 
 ## 1. Démarrer Keycloak (Windows, sans Docker)
 
@@ -95,7 +108,7 @@ public AlertRuleResponse create(@Valid @RequestBody AlertRuleRequest request,
 ```
 (import `org.springframework.security.core.annotation.AuthenticationPrincipal` et `org.springframework.security.oauth2.jwt.Jwt`.) Le contrôle manuel de `X-User-Role` devient `@PreAuthorize("hasRole('ADMIN')")` ou une règle dans `SecurityConfig`.
 
-**Appel d'un service depuis un listener RabbitMQ** (ex. Alert vers User-Preferences) : il n'y a pas d'utilisateur, donc pas de jeton à relayer. Obtenez un jeton Client Credentials avec le client `weatherwise-services` (secret : console Keycloak, Clients, `weatherwise-services`, Credentials).
+**Appel d'un service depuis un listener RabbitMQ** (ex. City-Favorites vers Weather-Data) : il n'y a pas d'utilisateur, donc pas de jeton à relayer. Le service utilise **son propre client** (`client-id` = nom du service, ex. `city-favorites-service`) en Client Credentials ; le secret se récupère dans la console Keycloak, Clients, `<nom-du-service>`, Credentials, et se passe via la variable `<NOM_DU_SERVICE>_SECRET`.
 
 ## 4. Tester, dans l'ordre des ateliers
 
@@ -124,7 +137,7 @@ Postman : importez `postman/WeatherWise-Keycloak.postman_collection.json`, rense
 | Keycloak ne démarre pas | Version de Java insuffisante, ou port 8180 déjà utilisé |
 | `setup-dev-users.ps1` échoue | Keycloak arrêté, ou mot de passe administrateur modifié (`-AdminPassword`) |
 | Le navigateur est bloqué (CORS) | Les pré-requêtes `OPTIONS` ne sont pas autorisées à la Gateway (déjà réglé dans `gateway/SecurityConfig.java`) |
-| Un jeton Client Credentials est refusé | Utilisez le client `weatherwise-services` : seul son compte de service porte le rôle `USER` |
+| Un jeton Client Credentials est refusé | Vérifiez que le `client-id` correspond au client du service et que son compte de service `service-account-<clientId>` porte le rôle `USER` ; le secret doit être celui du bon client |
 | Le service échoue au premier appel | Keycloak arrêté : avec `issuer-uri`, Spring ne le contacte qu'à la première requête |
 
 ## 6. Sécurité du dépôt

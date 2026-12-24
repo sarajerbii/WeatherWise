@@ -17,7 +17,7 @@ import org.springframework.web.client.RestTemplate;
 public class RestConfig {
 
     private static final Logger log = LoggerFactory.getLogger(RestConfig.class);
-    private static final String REGISTRATION_ID = "weatherwise-services";
+    private static final String REGISTRATION_ID = "air-quality-service";
 
     // @LoadBalanced : permet d'appeler un service par son NOM Eureka
     // ex : http://city-favorites-service/api/cities/1
