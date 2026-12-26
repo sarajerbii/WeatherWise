@@ -14,7 +14,7 @@ import java.time.Instant;
 
 /**
  * Obtient et met en cache un jeton JWT technique (OAuth2 Client Credentials)
- * via le client Keycloak "weatherwise-services" pour les appels OpenFeign
+ * via le client Keycloak "weather-alert-service" pour les appels OpenFeign
  * executes en arriere-plan par @Scheduled (sans utilisateur connecte).
  *
  * Desactive automatiquement si KEYCLOAK_SERVICES_CLIENT_SECRET n'est pas defini.
@@ -35,7 +35,7 @@ public class ServiceTokenProvider {
 
     public ServiceTokenProvider(
             @Value("${app.keycloak.token-uri:http://localhost:8180/realms/weatherwise/protocol/openid-connect/token}") String tokenUri,
-            @Value("${app.keycloak.client-id:weatherwise-services}") String clientId,
+            @Value("${app.keycloak.client-id:weather-alert-service}") String clientId,
             @Value("${app.keycloak.client-secret:}") String clientSecret) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(3000);

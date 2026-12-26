@@ -115,7 +115,7 @@ app:
     expiration-hours: ${APP_ALERT_EXPIRATION_HOURS:24}
   keycloak:
     token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:8180/realms/weatherwise/protocol/openid-connect/token}
-    client-id: ${KEYCLOAK_SERVICES_CLIENT_ID:weatherwise-services}
+    client-id: ${KEYCLOAK_SERVICES_CLIENT_ID:weather-alert-service}
     client-secret: ${KEYCLOAK_SERVICES_CLIENT_SECRET:}
   scheduler:
     enabled: ${ALERT_SCHEDULER_ENABLED:true}
