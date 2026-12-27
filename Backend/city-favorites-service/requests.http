@@ -1,0 +1,78 @@
+### Fichier de tests pour IntelliJ (HTTP Client) ou VS Code (REST Client)
+@host = http://localhost:8084
+@user = 7c9e6679-7425-40de-944b-e07fc1f90ae7
+
+### --- VILLES (lecture) ---------------------------------------------
+
+### Rechercher par nom  -> 200
+GET {{host}}/api/cities/search?name=tun
+
+### Rechercher par coordonnées (près de Tunis) -> 200 ; hors zone -> 404
+GET {{host}}/api/cities/search?lat=36.8&lon=10.18
+
+### Coordonnées invalides -> 400
+GET {{host}}/api/cities/search?lat=200&lon=10
+
+### Détail d'une ville -> 200 ; id inexistant -> 404
+GET {{host}}/api/cities/1
+
+### --- VILLES (CRUD complémentaire) -----------------------------------
+
+### Lister toutes les villes
+GET {{host}}/api/cities
+
+### Créer une ville -> 201 ; si elle existe déjà -> 409 ; données invalides -> 400
+POST {{host}}/api/cities
+Content-Type: application/json
+
+{
+  "name": "Monastir",
+  "country": "Tunisie",
+  "latitude": 35.7643,
+  "longitude": 10.8113,
+  "timezone": "Africa/Tunis"
+}
+
+### Modifier une ville -> 200
+PUT {{host}}/api/cities/6
+Content-Type: application/json
+
+{
+  "name": "Monastir",
+  "country": "Tunisie",
+  "latitude": 35.78,
+  "longitude": 10.82,
+  "timezone": "Africa/Tunis"
+}
+
+### Supprimer une ville -> 204 ; si elle est dans des favoris -> 409
+DELETE {{host}}/api/cities/6
+
+### --- FAVORIS -----------------------------------------------------------
+
+### Ajouter un favori -> 201 ; déjà présent -> 409 ; ville inconnue -> 404
+POST {{host}}/api/cities/favorites
+Content-Type: application/json
+X-User-Id: {{user}}
+
+{
+  "cityId": 1,
+  "alias": "Chez moi"
+}
+
+### Lister mes favoris -> 200
+GET {{host}}/api/cities/favorites
+X-User-Id: {{user}}
+
+### Modifier l'alias -> 200
+PUT {{host}}/api/cities/favorites/1
+Content-Type: application/json
+X-User-Id: {{user}}
+
+{
+  "alias": "Maison"
+}
+
+### Retirer un favori -> 204 ; inexistant ou appartenant à un autre utilisateur -> 404
+DELETE {{host}}/api/cities/favorites/1
+X-User-Id: {{user}}

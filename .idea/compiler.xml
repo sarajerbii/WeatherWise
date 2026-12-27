@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="CompilerConfiguration">
+    <annotationProcessing>
+      <profile default="true" name="Default" enabled="true" />
+      <profile name="Maven default annotation processors profile" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <module name="city-favorites-service" />
+        <module name="weather-data-service" />
+        <module name="air-quality-service" />
+        <module name="weather-alert-service" />
+        <module name="Gateway" />
+        <module name="trip-planner-service" />
+        <module name="eureka-server" />
+        <module name="user-preferences-service" />
+      </profile>
+    </annotationProcessing>
+  </component>
+  <component name="JavacSettings">
+    <option name="ADDITIONAL_OPTIONS_OVERRIDE">
+      <module name="Gateway" options="-parameters" />
+      <module name="air-quality-service" options="-parameters" />
+      <module name="city-favorites-service" options="-parameters" />
+      <module name="eureka-server" options="-parameters" />
+      <module name="trip-planner-service" options="-parameters" />
+      <module name="user-preferences-service" options="-parameters" />
+      <module name="weather-alert-service" options="-parameters" />
+      <module name="weather-data-service" options="-parameters" />
+    </option>
+  </component>
+</project>

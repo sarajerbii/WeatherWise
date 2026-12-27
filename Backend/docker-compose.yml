@@ -1,0 +1,316 @@
+# WeatherWise complet : docker compose up -d --build   (guide : DOCKER.md)
+# Les mots de passe viennent du fichier .env (modèle : .env.example).
+name: weatherwise
+
+# Réglages communs à tous les services Spring Boot.
+# « localhost » désigne le conteneur lui-même : chaque adresse utilise donc le nom du service.
+x-spring-env: &spring-env
+  JAVA_TOOL_OPTIONS: -Xmx256m
+  TZ: Africa/Tunis
+  EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
+  # Délais courts : les services se trouvent en quelques secondes après un démarrage (30 s par défaut)
+  EUREKA_CLIENT_REGISTRYFETCHINTERVALSECONDS: 5
+  EUREKA_CLIENT_INSTANCEINFOREPLICATIONINTERVALSECONDS: 5
+  SPRING_CLOUD_LOADBALANCER_CACHE_TTL: 5s
+  SPRING_RABBITMQ_HOST: rabbitmq
+  SPRING_RABBITMQ_USERNAME: weatherwise
+  SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?à définir dans .env}
+  # L'émetteur est l'adresse vue par le navigateur ; les clés sont lues par le réseau Docker
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://localhost:${KEYCLOAK_PORT:-8180}/realms/weatherwise
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/certs
+
+x-health: &health
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 90s
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  # ================== Infrastructure ==================
+  mysql: # location_db, preferences_db, insights_db
+    <<: *restart
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?à définir dans .env}
+      MYSQL_DATABASE: location_db
+      MYSQL_USER: weatherwise
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?à définir dans .env}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysqladmin ping -h 127.0.0.1 -u weatherwise --silent"]
+
+  postgres: # planner_db, alert_db, keycloak_db
+    <<: *restart
+    image: postgres:16
+    environment:
+      POSTGRES_DB: planner_db
+      POSTGRES_USER: weatherwise
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?à définir dans .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      <<: *health
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "weatherwise", "-d", "planner_db"]
+
+  mongodb: # weather_db, air_quality_db
+    <<: *restart
+    image: mongo:8.0
+    command: ["--wiredTigerCacheSizeGB", "0.25"]
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      <<: *health
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+
+  rabbitmq:
+    <<: *restart
+    image: rabbitmq:4-management
+    hostname: rabbitmq # le nom du nœud doit rester le même pour garder les données
+    environment:
+      RABBITMQ_DEFAULT_USER: weatherwise
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?à définir dans .env}
+    ports:
+      - "127.0.0.1:${RABBITMQ_UI_PORT:-15673}:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      <<: *health
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      timeout: 15s
+
+  keycloak: # le realm weatherwise est importé au premier démarrage
+    <<: *restart
+    image: quay.io/keycloak/keycloak:26.7
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?à définir dans .env}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak_db
+      KC_DB_USERNAME: weatherwise
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:?à définir dans .env}
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8180}
+      KC_HEALTH_ENABLED: "true"
+      # Valeurs remplacées dans le fichier du realm
+      FRONT_URL: http://localhost:${FRONT_PORT:-4200}
+      WEATHERWISE_SERVICES_SECRET: ${WEATHERWISE_SERVICES_SECRET:?à définir dans .env}
+      WEATHER_ALERT_SECRET: ${WEATHER_ALERT_SECRET:?à définir dans .env}
+      CITY_FAVORITES_SECRET: ${CITY_FAVORITES_SECRET:?à définir dans .env}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:?à définir dans .env}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:?à définir dans .env}
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
+    volumes:
+      - ./docker/keycloak/weatherwise-realm.json:/opt/keycloak/data/import/weatherwise-realm.json:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+
+  mailpit: # boîte mail de test : les e-mails d'alerte y arrivent, rien ne part sur Internet
+    <<: *restart
+    image: axllent/mailpit
+    ports:
+      - "127.0.0.1:${MAIL_UI_PORT:-8025}:8025"
+
+  eureka:
+    <<: *restart
+    image: weatherwise/eureka
+    build: ./eureka
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx256m
+      EUREKA_SERVER_RESPONSECACHEUPDATEINTERVALMS: 3000
+    ports:
+      - "127.0.0.1:${EUREKA_PORT:-8761}:8761"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8761/"]
+
+  # ================== Microservices ==================
+  weather-data-service:
+    <<: *restart
+    image: weatherwise/weather-data-service
+    build: ./weather-data-service
+    environment:
+      <<: *spring-env
+      SPRING_MONGODB_URI: mongodb://mongodb:27017/weather_db
+    depends_on:
+      eureka: { condition: service_healthy }
+      mongodb: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8081/actuator/health"]
+
+  air-quality-service:
+    <<: *restart
+    image: weatherwise/air-quality-service
+    build: ./air-quality-service
+    environment:
+      <<: *spring-env
+      SPRING_DATA_MONGODB_URI: mongodb://mongodb:27017/air_quality_db
+      KEYCLOAK_CLIENT_SECRET: ${WEATHERWISE_SERVICES_SECRET:?à définir dans .env}
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/token
+    depends_on:
+      eureka: { condition: service_healthy }
+      mongodb: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8087/actuator/health"]
+
+  weather-alert-service:
+    <<: *restart
+    image: weatherwise/weather-alert-service
+    build: ./weather-alert-service
+    environment:
+      <<: *spring-env
+      DB_URL: jdbc:postgresql://postgres:5432/alert_db
+      DB_USERNAME: weatherwise
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?à définir dans .env}
+      MAIL_HOST: mailpit
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/token
+      KEYCLOAK_SERVICES_CLIENT_SECRET: ${WEATHER_ALERT_SECRET:?à définir dans .env}
+    depends_on:
+      eureka: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+      mailpit: { condition: service_started }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8083/actuator/health"]
+
+  city-favorites-service:
+    <<: *restart
+    image: weatherwise/city-favorites-service
+    build: ./city-favorites-service
+    environment:
+      <<: *spring-env
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/location_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USERNAME: weatherwise
+      DB_PASSWORD: ${MYSQL_PASSWORD:?à définir dans .env}
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/token
+      CITY_FAVORITES_SERVICE_SECRET: ${CITY_FAVORITES_SECRET:?à définir dans .env}
+    depends_on:
+      eureka: { condition: service_healthy }
+      mysql: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8084/actuator/health"]
+
+  user-preferences-service:
+    <<: *restart
+    image: weatherwise/user-preferences-service
+    build: ./user-preferences-service
+    environment:
+      <<: *spring-env
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/preferences_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USERNAME: weatherwise
+      DB_PASSWORD: ${MYSQL_PASSWORD:?à définir dans .env}
+    depends_on:
+      eureka: { condition: service_healthy }
+      mysql: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8085/actuator/health"]
+
+  trip-planner-service:
+    <<: *restart
+    image: weatherwise/trip-planner-service
+    build: ./trip-planner-service
+    environment:
+      <<: *spring-env
+      DB_URL: jdbc:postgresql://postgres:5432/planner_db
+      DB_USER: weatherwise
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?à définir dans .env}
+    depends_on:
+      eureka: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8086/v3/api-docs"]
+
+  weather-insights-service: # Django + Gunicorn
+    <<: *restart
+    image: weatherwise/weather-insights-service
+    build: ./weather-insights-service
+    environment: &insights-env
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?à définir dans .env}
+      DJANGO_DEBUG: "false"
+      DB_HOST: mysql
+      DB_USER: weatherwise
+      DB_PASSWORD: ${MYSQL_PASSWORD:?à définir dans .env}
+      EUREKA_SERVER: http://eureka:8761/eureka
+      EUREKA_INSTANCE_HOST: weather-insights-service
+      KEYCLOAK_ISSUER: http://localhost:${KEYCLOAK_PORT:-8180}/realms/weatherwise
+      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/certs
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: weatherwise
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?à définir dans .env}
+    depends_on:
+      eureka: { condition: service_healthy }
+      mysql: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)"]
+
+  weather-insights-consumer: # même image : écoute les événements RabbitMQ de Trip-Planner
+    <<: *restart
+    image: weatherwise/weather-insights-service
+    pull_policy: never
+    command: ["python", "manage.py", "consume_trip_events"]
+    environment:
+      <<: *insights-env
+      EUREKA_ENABLED: "false"
+    depends_on:
+      weather-insights-service: { condition: service_healthy } # les tables sont créées par ce service
+      rabbitmq: { condition: service_healthy }
+
+  # ================== Entrée de l'application ==================
+  api-gateway:
+    <<: *restart
+    image: weatherwise/api-gateway
+    build: ./ApiGateway
+    environment:
+      <<: *spring-env
+      APP_CORS_ALLOWED_ORIGINS: http://localhost:${FRONT_PORT:-4200}
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8088}:8088"
+    depends_on:
+      eureka: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8088/actuator/health"]
+
+  frontend: # Angular compilé, servi par Nginx (qui transmet /api à la Gateway)
+    <<: *restart
+    image: weatherwise/frontend
+    build:
+      context: ../Frontend/Frontend
+      args:
+        KEYCLOAK_URL: http://localhost:${KEYCLOAK_PORT:-8180}
+    ports:
+      - "127.0.0.1:${FRONT_PORT:-4200}:80"
+    depends_on:
+      api-gateway: { condition: service_healthy }
+
+volumes:
+  mysql_data:
+  postgres_data:
+  mongo_data:
+  rabbitmq_data:

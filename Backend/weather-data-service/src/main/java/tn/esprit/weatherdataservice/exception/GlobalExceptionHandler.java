@@ -61,4 +61,11 @@ public class GlobalExceptionHandler {
                 : "Erreur du service des villes (HTTP " + s + ")";
         return ResponseEntity.status(502).body(Map.of("status", 502, "error", msg));
     }
+
+    /** Open-Meteo injoignable ou en erreur : 503 au lieu de 500. */
+    @ExceptionHandler(org.springframework.web.client.RestClientException.class)
+    public ResponseEntity<Map<String, Object>> weatherApiDown(org.springframework.web.client.RestClientException e) {
+        return ResponseEntity.status(503).body(Map.of("status", 503,
+                "error", "API météo externe indisponible"));
+    }
 }

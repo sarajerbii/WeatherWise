@@ -1,0 +1,382 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+    /* Dynamic WeatherWise Atmospheric Theme Tokens */
+    --ww-sky-top: #075985;
+    --ww-sky-mid: #1d4ed8;
+    --ww-sky-bottom: #0f172a;
+    --ww-glow-a: rgba(56, 189, 248, 0.34);
+    --ww-glow-b: rgba(251, 191, 36, 0.24);
+    --ww-accent: #38bdf8;
+    --ww-glass-bg: rgba(15, 23, 42, 0.42);
+    --ww-glass-border: rgba(255, 255, 255, 0.16);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    color-scheme: dark;
+    background-color: #071326;
+    color: #f8fafc;
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: #071326;
+    color: #f8fafc;
+    overflow-x: clip;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  select option {
+    background-color: #0f172a;
+    color: #f8fafc;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Glassmorphism Floating Surfaces */
+.ww-glass-shell {
+  background: var(--ww-glass-bg);
+  border: 1px solid var(--ww-glass-border);
+  backdrop-filter: blur(22px) saturate(135%);
+  -webkit-backdrop-filter: blur(22px) saturate(135%);
+  box-shadow:
+    0 24px 64px -12px rgba(2, 6, 23, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.ww-glass-panel {
+  background: rgba(15, 23, 42, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(16px) saturate(130%);
+  -webkit-backdrop-filter: blur(16px) saturate(130%);
+  box-shadow:
+    0 14px 36px -10px rgba(2, 6, 23, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.ww-glass-panel-strong {
+  background: rgba(9, 17, 36, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  box-shadow:
+    0 18px 44px -10px rgba(2, 6, 23, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.ww-glass-card-interactive {
+  background: rgba(15, 23, 42, 0.36);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(14px) saturate(125%);
+  -webkit-backdrop-filter: blur(14px) saturate(125%);
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), background-color 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.ww-glass-card-interactive:hover {
+  transform: translateY(-2px);
+  background: rgba(30, 58, 138, 0.34);
+  border-color: rgba(125, 211, 252, 0.48);
+  box-shadow:
+    0 18px 36px -10px rgba(2, 6, 23, 0.52),
+    0 0 24px -6px rgba(56, 189, 248, 0.25);
+}
+
+.ww-glass-input {
+  background: rgba(15, 23, 42, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #f8fafc;
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.ww-glass-input::placeholder {
+  color: rgba(203, 213, 225, 0.6);
+}
+
+.ww-glass-input:focus {
+  outline: none;
+  border-color: rgba(56, 189, 248, 0.8);
+  background: rgba(15, 23, 42, 0.65);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22);
+}
+
+/* Custom sleek scrollbars for horizontal hourly strips */
+.ww-scroll-thin::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+
+.ww-scroll-thin::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 9999px;
+}
+
+.ww-scroll-thin::-webkit-scrollbar-thumb {
+  background: rgba(125, 211, 252, 0.35);
+  border-radius: 9999px;
+}
+
+/* GPU-Composited Atmospheric Keyframes */
+@keyframes ww-fade-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ww-float {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px);
+  }
+  50% {
+    transform: translateY(-5px) translateX(4px);
+  }
+}
+
+@keyframes ww-cloud-drift {
+  0% {
+    transform: translateX(-8%);
+  }
+  50% {
+    transform: translateX(8%);
+  }
+  100% {
+    transform: translateX(-8%);
+  }
+}
+
+@keyframes ww-cloud-drift-slow {
+  0% {
+    transform: translateX(6%);
+  }
+  50% {
+    transform: translateX(-7%);
+  }
+  100% {
+    transform: translateX(6%);
+  }
+}
+
+@keyframes ww-sun-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ww-sun-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.82;
+  }
+  50% {
+    transform: scale(1.09);
+    opacity: 1;
+  }
+}
+
+@keyframes ww-rain-drop {
+  0% {
+    transform: translateY(-10px) translateX(3px);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(22px) translateX(-6px);
+    opacity: 0;
+  }
+}
+
+@keyframes ww-bg-rain {
+  0% {
+    transform: translate3d(10px, -12vh, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.55;
+  }
+  85% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(-45px, 110vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes ww-snow-flake {
+  0% {
+    transform: translateY(-6px) translateX(0px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(18px) translateX(5px);
+    opacity: 0;
+  }
+}
+
+@keyframes ww-bg-snow {
+  0% {
+    transform: translate3d(0, -10vh, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.75;
+  }
+  50% {
+    transform: translate3d(24px, 50vh, 0);
+  }
+  100% {
+    transform: translate3d(-16px, 108vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes ww-lightning-flash {
+  0%, 82%, 100% {
+    opacity: 0.22;
+  }
+  85%, 91% {
+    opacity: 1;
+  }
+}
+
+@keyframes ww-sky-lightning {
+  0%, 86%, 91%, 100% {
+    opacity: 0;
+  }
+  87%, 89% {
+    opacity: 0.24;
+  }
+  90% {
+    opacity: 0.08;
+  }
+}
+
+@keyframes ww-star-twinkle {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes ww-fog-drift {
+  0%, 100% {
+    transform: translateX(-4%);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translateX(4%);
+    opacity: 0.55;
+  }
+}
+
+.ww-page-enter {
+  animation: ww-fade-slide-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ww-anim-float {
+  animation: ww-float 5.5s ease-in-out infinite;
+}
+
+.ww-anim-cloud-drift {
+  animation: ww-cloud-drift 28s ease-in-out infinite;
+}
+
+.ww-anim-cloud-drift-slow {
+  animation: ww-cloud-drift-slow 36s ease-in-out infinite;
+}
+
+.ww-anim-sun-spin {
+  transform-origin: center;
+  animation: ww-sun-spin 24s linear infinite;
+}
+
+.ww-anim-sun-pulse {
+  transform-origin: center;
+  animation: ww-sun-pulse 3.8s ease-in-out infinite;
+}
+
+.ww-anim-rain-1 {
+  animation: ww-rain-drop 1.05s linear infinite;
+}
+
+.ww-anim-rain-2 {
+  animation: ww-rain-drop 1.05s linear 0.35s infinite;
+}
+
+.ww-anim-rain-3 {
+  animation: ww-rain-drop 1.05s linear 0.7s infinite;
+}
+
+.ww-anim-bg-rain {
+  animation: ww-bg-rain linear infinite;
+}
+
+.ww-anim-snow-1 {
+  animation: ww-snow-flake 2.4s ease-in-out infinite;
+}
+
+.ww-anim-snow-2 {
+  animation: ww-snow-flake 2.6s ease-in-out 0.8s infinite;
+}
+
+.ww-anim-bg-snow {
+  animation: ww-bg-snow linear infinite;
+}
+
+.ww-anim-lightning {
+  animation: ww-lightning-flash 3.5s ease-in-out infinite;
+}
+
+.ww-anim-sky-lightning {
+  animation: ww-sky-lightning 6.5s ease-in-out infinite;
+}
+
+.ww-anim-star {
+  animation: ww-star-twinkle 4.2s ease-in-out infinite;
+}
+
+.ww-anim-fog {
+  animation: ww-fog-drift 18s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

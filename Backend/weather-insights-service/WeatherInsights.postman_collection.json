@@ -1,0 +1,914 @@
+{
+  "info": {
+    "name": "WeatherWise — Weather-Insights-Service (Django)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Exécuter les dossiers dans l'ordre. Prérequis : service démarré sur le port 8000 (`python manage.py runserver`)."
+  },
+  "variable": [
+    {
+      "key": "insightsUrl",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "ruleId",
+      "value": ""
+    },
+    {
+      "key": "recId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Jetons Keycloak (à lancer en premier)",
+      "description": "Sélectionner l'environnement « WeatherWise - Local » et y remplir gatewaySecret et les mots de passe. Relancer ces requêtes si un 401 apparaît (jeton expiré).",
+      "item": [
+        {
+          "name": "Jeton utilisateur (USER)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const jeton = pm.response.json().access_token;",
+                  "pm.collectionVariables.set(\"userToken\", jeton);",
+                  "const roles = JSON.parse(atob(jeton.split(\".\")[1].replace(/-/g, \"+\").replace(/_/g, \"/\"))).realm_access.roles;",
+                  "pm.test(\"Le jeton porte le rôle USER\", () => pm.expect(roles.includes(\"USER\")).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+            "description": "Remplir d'abord gatewaySecret, les noms et les mots de passe dans l'environnement. Un jeton expire vite : relancer cette requête en cas de 401.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "gateway",
+                  "type": "text"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "{{gatewaySecret}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{userUsername}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{userPassword}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Jeton administrateur (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const jeton = pm.response.json().access_token;",
+                  "pm.collectionVariables.set(\"adminToken\", jeton);",
+                  "const roles = JSON.parse(atob(jeton.split(\".\")[1].replace(/-/g, \"+\").replace(/_/g, \"/\"))).realm_access.roles;",
+                  "pm.test(\"Le jeton porte le rôle ADMIN\", () => pm.expect(roles.includes(\"ADMIN\")).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+            "description": "Remplir d'abord gatewaySecret, les noms et les mots de passe dans l'environnement. Un jeton expire vite : relancer cette requête en cas de 401.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "gateway",
+                  "type": "text"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "{{gatewaySecret}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{adminUsername}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "0. Santé",
+      "item": [
+        {
+          "name": "GET /health → 200 UP",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{insightsUrl}}/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"status UP\", () => pm.expect(pm.response.json().status).to.eql(\"UP\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. Règles (CRUD)",
+      "item": [
+        {
+          "name": "POST créer une règle → 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{insightsUrl}}/api/insights/rules",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Brouillard postman\",\n  \"parameter\": \"HUMIDITY\",\n  \"operator\": \"GREATER_THAN\",\n  \"threshold\": 95,\n  \"category\": \"ACTIVITY\",\n  \"message\": \"Visibilité réduite : prudence.\",\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"ruleId\", pm.response.json().id);",
+                  "pm.test(\"id numérique\", () => pm.expect(pm.response.json().id).to.be.a(\"number\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET lister les règles → 200",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{insightsUrl}}/api/insights/rules"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"tableau non vide\", () => pm.expect(pm.response.json().length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET une règle → 200",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{insightsUrl}}/api/insights/rules/{{ruleId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"seuil 95\", () => pm.expect(pm.response.json().threshold).to.eql(95));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT modifier la règle → 200",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{insightsUrl}}/api/insights/rules/{{ruleId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Brouillard postman\",\n  \"parameter\": \"HUMIDITY\",\n  \"operator\": \"GREATER_OR_EQUAL\",\n  \"threshold\": 90,\n  \"category\": \"ACTIVITY\",\n  \"message\": \"Visibilité réduite : prudence.\",\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"seuil 90\", () => pm.expect(pm.response.json().threshold).to.eql(90));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH désactiver la règle → 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{insightsUrl}}/api/insights/rules/{{ruleId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"inactive\", () => pm.expect(pm.response.json().active).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE supprimer la règle → 204",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{insightsUrl}}/api/insights/rules/{{ruleId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET règle supprimée → 404",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{insightsUrl}}/api/insights/rules/{{ruleId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Recommandations (CRUD)",
+      "item": [
+        {
+          "name": "POST créer une recommandation → 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{insightsUrl}}/api/insights/recommendations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cityId\": 2,\n  \"cityName\": \"Sousse\",\n  \"category\": \"UMBRELLA\",\n  \"message\": \"Prenez un parapluie.\",\n  \"comfortIndex\": 18.5,\n  \"riskLevel\": \"LOW\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"recId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET filtrer par ville → 200",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{insightsUrl}}/api/insights/recommendations?city=Sousse"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"au moins une ligne\", () => pm.expect(pm.response.json().length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET une recommandation → 200",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{insightsUrl}}/api/insights/recommendations/{{recId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT modifier → 200",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{insightsUrl}}/api/insights/recommendations/{{recId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cityId\": 2,\n  \"cityName\": \"Sousse\",\n  \"category\": \"UMBRELLA\",\n  \"message\": \"Prenez un parapluie.\",\n  \"comfortIndex\": 18.5,\n  \"riskLevel\": \"HIGH\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"risque HIGH\", () => pm.expect(pm.response.json().riskLevel).to.eql(\"HIGH\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE supprimer → 204",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{insightsUrl}}/api/insights/recommendations/{{recId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET supprimée → 404",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{insightsUrl}}/api/insights/recommendations/{{recId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Calculs et génération",
+      "item": [
+        {
+          "name": "POST /comfort → 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{insightsUrl}}/api/insights/comfort",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"temperature\": 0,\n  \"humidity\": 60,\n  \"windSpeed\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"ressenti ≈ -5,2\", () => pm.expect(pm.response.json().comfortIndex).to.be.closeTo(-5.2, 0.2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /risk → 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{insightsUrl}}/api/insights/risk",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"temperature\": 20,\n  \"humidity\": 50,\n  \"windSpeed\": 60\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"MODERATE\", () => pm.expect(pm.response.json().riskLevel).to.eql(\"MODERATE\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /analyze → recommandations enregistrées",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{insightsUrl}}/api/insights/analyze",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cityId\": 1,\n  \"city\": \"Tunis\",\n  \"temperature\": 36,\n  \"humidity\": 40,\n  \"windSpeed\": 10,\n  \"precipitationProbability\": 80\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"recommandations générées\", () => pm.expect(pm.response.json().recommendations.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET recommandations de Tunis → 200",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{insightsUrl}}/api/insights/recommendations?city=Tunis"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Cas d'erreur",
+      "item": [
+        {
+          "name": "POST règle invalide → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{insightsUrl}}/api/insights/rules",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"x\",\n  \"parameter\": \"PRESSURE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"détail des champs\", () => pm.expect(pm.response.json().errors).to.have.property(\"parameter\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST recommandation sans ville → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{insightsUrl}}/api/insights/recommendations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cityId\": null,\n  \"cityName\": \"\",\n  \"category\": \"UMBRELLA\",\n  \"message\": \"Prenez un parapluie.\",\n  \"comfortIndex\": 18.5,\n  \"riskLevel\": \"LOW\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET règle inexistante → 404",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{insightsUrl}}/api/insights/rules/999999"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Sécurité et documentation",
+      "item": [
+        {
+          "name": "GET règles sans jeton → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{insightsUrl}}/api/insights/rules",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET règles avec un jeton USER → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{insightsUrl}}/api/insights/rules",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /comfort avec un jeton USER → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{insightsUrl}}/api/insights/comfort",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"temperature\": 20, \"humidity\": 50, \"windSpeed\": 5 }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET documentation OpenAPI → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"route /analyze documentée\", () => pm.expect(pm.response.json().paths).to.have.property(\"/api/insights/analyze\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{insightsUrl}}/v3/api-docs?format=json",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{adminToken}}",
+        "type": "string"
+      }
+    ]
+  }
+}

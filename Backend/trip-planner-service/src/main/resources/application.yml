@@ -1,0 +1,90 @@
+server:
+  port: 8086
+
+spring:
+  application:
+    name: trip-planner-service
+  # Profil dev: utilise DevSecurityConfig (autorise toutes les requêtes
+  # et injecte un utilisateur via l'en-tête X-User-Id, défaut: dev-user).
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    virtual-host: /
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+          multiplier: 2
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/planner_db}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:postgres}
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 3000
+            read-timeout: 5000
+            logger-level: basic
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/weatherwise}
+          jwk-set-uri: ${KEYCLOAK_JWKS_URI:http://localhost:8180/realms/weatherwise/protocol/openid-connect/certs}
+
+weatherwise:
+  rabbit:
+    exchange: weatherwise.environment.exchange
+    air-quality-queue: trip-planner-air-quality-queue
+    air-quality-routing-key: air.quality.updated
+    insights-queue: weather-insights-trip-queue
+    trip-environment-routing-key: trip.environment.updated
+    error-queue: trip-planner-air-quality-errors
+  services:
+    # Vide = le service est trouvé par son nom dans Eureka. Une URL ne sert que sans Eureka (Docker, tests).
+    city-url: ${CITY_URL:}
+    weather-data-url: ${WEATHER_DATA_URL:}
+    alert-url: ${ALERT_URL:}
+    air-quality-url: ${AIR_QUALITY_URL:}
+    insights-url: ${INSIGHTS_URL:}
+  # Seuils du niveau de risque (°C, km/h, %, mm)
+  risk:
+    heat-moderate: 35
+    heat-high: 38
+    cold-moderate: 0
+    wind-moderate: 50
+    wind-high: 70
+    rain-prob-moderate: 70
+    rain-amount-high: 20
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui/index.html
+
+logging:
+  level:
+    com.weatherwise.trip.client: DEBUG
+    org.springframework.web: INFO
+    org.hibernate.SQL: DEBUG
+    org.hibernate.orm.jdbc.bind: TRACE
