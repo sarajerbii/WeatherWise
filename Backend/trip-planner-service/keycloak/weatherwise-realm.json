@@ -33,6 +33,7 @@
   "clients": [
     {
       "clientId": "weatherwise-frontend",
+      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "email", "basic"],
       "publicClient": true,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
@@ -48,6 +49,7 @@
     },
     {
       "clientId": "gateway",
+      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "email", "basic"],
       "publicClient": false,
       "serviceAccountsEnabled": true,
       "standardFlowEnabled": false,
@@ -55,6 +57,7 @@
     },
     {
       "clientId": "air-quality-service",
+      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "email", "basic"],
       "publicClient": false,
       "serviceAccountsEnabled": true,
       "standardFlowEnabled": false,
@@ -62,6 +65,7 @@
     },
     {
       "clientId": "weather-alert-service",
+      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "email", "basic"],
       "publicClient": false,
       "serviceAccountsEnabled": true,
       "standardFlowEnabled": false,
@@ -69,6 +73,7 @@
     },
     {
       "clientId": "trip-planner-service",
+      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "email", "basic"],
       "publicClient": false,
       "serviceAccountsEnabled": true,
       "standardFlowEnabled": false,
@@ -76,6 +81,7 @@
     },
     {
       "clientId": "city-favorites-service",
+      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "email", "basic"],
       "publicClient": false,
       "serviceAccountsEnabled": true,
       "standardFlowEnabled": false,
@@ -83,6 +89,7 @@
     },
     {
       "clientId": "user-preferences-service",
+      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "email", "basic"],
       "publicClient": false,
       "serviceAccountsEnabled": true,
       "standardFlowEnabled": false,
@@ -90,6 +97,7 @@
     },
     {
       "clientId": "weather-data-service",
+      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "email", "basic"],
       "publicClient": false,
       "serviceAccountsEnabled": true,
       "standardFlowEnabled": false,
@@ -97,6 +105,7 @@
     },
     {
       "clientId": "forecast-service",
+      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "email", "basic"],
       "publicClient": false,
       "serviceAccountsEnabled": true,
       "standardFlowEnabled": false,
@@ -104,6 +113,7 @@
     },
     {
       "clientId": "weather-insights-service",
+      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "email", "basic"],
       "publicClient": false,
       "serviceAccountsEnabled": true,
       "standardFlowEnabled": false,
@@ -111,6 +121,7 @@
     },
     {
       "clientId": "weatherwise-services",
+      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "email", "basic"],
       "publicClient": false,
       "serviceAccountsEnabled": true,
       "standardFlowEnabled": false,
