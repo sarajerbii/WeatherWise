@@ -14,11 +14,23 @@ services:
     volumes:
       - pg_data:/var/lib/postgresql/data
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.7
+    command: start-dev --import-realm --hostname=http://localhost:8180 --http-enabled=true
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin   # développement local uniquement
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./keycloak/weatherwise-realm.json:/opt/keycloak/data/import/weatherwise-realm.json:ro
+
   trip-planner-service:
     build: .
     container_name: trip-planner-service
     depends_on:
       - postgres
+      - keycloak
     ports:
       - "8086:8086"
     environment:
@@ -26,7 +38,8 @@ services:
       DB_USER: postgres
       DB_PASSWORD: postgres
       # doit correspondre EXACTEMENT au claim "iss" des jetons émis par Keycloak
-      KEYCLOAK_ISSUER_URI: http://host.docker.internal:8180/realms/weatherwise
+      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/weatherwise
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/weatherwise/protocol/openid-connect/certs
       WEATHER_DATA_URL: http://host.docker.internal:8081
       INSIGHTS_URL: http://host.docker.internal:8000
     extra_hosts:

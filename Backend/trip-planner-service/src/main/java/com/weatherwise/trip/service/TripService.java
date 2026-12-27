@@ -1,6 +1,5 @@
 package com.weatherwise.trip.service;
 
-import com.weatherwise.trip.dto.TripDetailResponse;
 import com.weatherwise.trip.dto.TripRequest;
 import com.weatherwise.trip.dto.TripResponse;
 import com.weatherwise.trip.entity.Trip;
@@ -39,8 +38,8 @@ public class TripService {
     }
 
     @Transactional(readOnly = true)
-    public TripDetailResponse findById(String userId, Long id) {
-        return mapper.toDetail(getOwned(userId, id));
+    public TripResponse findById(String userId, Long id) {
+        return mapper.toResponse(getOwned(userId, id));
     }
 
     public TripResponse update(String userId, Long id, TripRequest req) {

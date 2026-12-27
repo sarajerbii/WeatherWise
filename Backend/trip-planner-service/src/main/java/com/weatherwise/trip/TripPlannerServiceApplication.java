@@ -11,6 +11,7 @@ import org.springframework.core.env.Environment;
 
 @SpringBootApplication
 @ConfigurationPropertiesScan
+@org.springframework.cloud.openfeign.EnableFeignClients
 public class TripPlannerServiceApplication {
     private static final Logger log = LoggerFactory.getLogger(TripPlannerServiceApplication.class);
 
@@ -35,6 +36,9 @@ public class TripPlannerServiceApplication {
             String baseUrl = "http://localhost:" + port + contextPath;
             log.info("Backend URL: {}", baseUrl);
             log.info("Swagger URL: {}/swagger-ui/index.html", baseUrl);
+            log.info("OpenAPI JSON: {}/v3/api-docs", baseUrl);
+            log.info("Profils actifs: {}", env.getActiveProfiles().length == 0 ? "default" : String.join(",", env.getActiveProfiles()));
+            log.info("Test CRUD: ouvrir Swagger, exécuter POST/GET/PUT/DELETE sur la ressource.");
             log.info("Repo équipe: https://github.com/sarajerbii/WeatherWise.git");
         };
     }

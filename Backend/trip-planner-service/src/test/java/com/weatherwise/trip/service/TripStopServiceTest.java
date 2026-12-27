@@ -38,7 +38,7 @@ class TripStopServiceTest {
     }
 
     private StopRequest stop(String arrival, String departure) {
-        return new StopRequest("Sousse", "Tunisie", LocalDate.parse(arrival), LocalDate.parse(departure));
+        return new StopRequest(2L, "Sousse", "Tunisie", LocalDate.parse(arrival), LocalDate.parse(departure));
     }
 
     @Test
@@ -47,6 +47,7 @@ class TripStopServiceTest {
 
         StopResponse response = service.add("user-1", 1L, stop("2026-12-11", "2026-12-14"));
 
+        assertThat(response.cityId()).isEqualTo(2L);
         assertThat(response.cityName()).isEqualTo("Sousse");
         assertThat(trip.getStops()).hasSize(1);
     }

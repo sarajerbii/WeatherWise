@@ -74,3 +74,50 @@ src/main/java/com/weatherwise/trip/
   dto/ exception/
 ```
 Branche Git : `feature/trip-planner-service`.
+
+## Communication asynchrone (RabbitMQ)
+
+`Air-Quality → [air.quality.updated] → trip-planner-air-quality-queue → Trip-Planner → [trip.environment.updated] → weather-insights-trip-queue → Weather-Insights`
+
+- Exchange `direct` : `weatherwise.environment.exchange`. Connexion : `localhost:5672`, `guest/guest` (variables `RABBITMQ_*`).
+- Voyages concernés : statut PLANNED ou ONGOING, étape dans la ville (casse ignorée), départ à partir de la date de la mesure.
+- Un événement publié par voyage concerné ; mesure enregistrée par étape dans la table `trip_environmental_data`.
+- Messages invalides, ou en échec après 3 essais : queue `trip-planner-air-quality-errors`.
+- Livraison « au moins une fois » : Weather-Insights doit tolérer un doublon.
+
+### Lancer et tester
+```powershell
+docker compose up -d postgres      # ou votre PostgreSQL local, base planner_db
+mvn clean test
+mvn test "-Drabbit.it=true"        # avec RabbitMQ démarré
+mvn spring-boot:run "-Dspring-boot.run.profiles=dev"
+```
+1. Créer un voyage puis une étape à Tunis (profil dev : aucun jeton requis) :
+```powershell
+$t = Invoke-RestMethod -Method Post http://localhost:8086/api/trips -ContentType application/json -Body '{"title":"Demo Tunis","startDate":"2026-12-26","endDate":"2027-01-10"}'
+Invoke-RestMethod -Method Post "http://localhost:8086/api/trips/$($t.id)/stops" -ContentType application/json -Body '{"cityName":"Tunis","country":"Tunisie","arrivalDate":"2026-12-27","departureDate":"2026-12-30"}'
+```
+2. Ouvrir http://localhost:15672 → Exchanges → `weatherwise.environment.exchange` → Publish message, routing key `air.quality.updated` :
+```json
+{"eventType":"AirQualityUpdated","city":"Tunis","aqi":120,"category":"Unhealthy for Sensitive Groups","riskLevel":"MODERATE","timestamp":"2026-12-26T10:30:00"}
+```
+3. Logs : « Reçu », « enregistrée », « Publié ».
+4. Queues → `weather-insights-trip-queue` → Get messages (Ack mode : *Nack message requeue true*).
+5. `SELECT * FROM trip_environmental_data;`
+6. Publier `abc` avec la même routing key : le message arrive dans `trip-planner-air-quality-errors`.
+
+`timestamp` : format `yyyy-MM-ddTHH:mm:ss`, sans fuseau.
+
+## Keycloak
+Realm `weatherwise` : `keycloak/weatherwise-realm.json` (rôles `USER` / `ADMIN`, clients). Ne pas utiliser le profil `dev`.
+```powershell
+docker compose up -d postgres keycloak        # console : http://localhost:8180 (admin / admin)
+mvn spring-boot:run                           # sans profil dev
+$token = .\keycloak\get-token.ps1 -Username wissem -Password MonMotDePasse
+$h = @{ Authorization = "Bearer $token" }
+Invoke-RestMethod http://localhost:8086/api/trips -Headers $h      # 200 ; sans -Headers : 401
+```
+- Le jeton dure 5 minutes par défaut.
+- Keycloak n'importe le fichier que si le realm n'existe pas encore.
+- Un voyage créé avec le profil `dev` appartient à `dev-user` : il n'est pas visible avec un jeton.
+- Alternative pour l'équipe : `Backend/keycloak/` contient un realm plus complet (client `weatherwise-postman`). N'utiliser qu'un seul des deux.

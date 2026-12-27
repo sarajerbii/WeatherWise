@@ -18,6 +18,8 @@ public class TripStop {
     @Column(length = 100)
     private String country;
 
+    private Long cityId;
+
     @Column(nullable = false)
     private LocalDate arrivalDate;
 
@@ -42,6 +44,8 @@ public class TripStop {
     public void setCityName(String cityName) { this.cityName = cityName; }
     public String getCountry() { return country; }
     public void setCountry(String country) { this.country = country; }
+    public Long getCityId() { return cityId; }
+    public void setCityId(Long cityId) { this.cityId = cityId; }
     public LocalDate getArrivalDate() { return arrivalDate; }
     public void setArrivalDate(LocalDate arrivalDate) { this.arrivalDate = arrivalDate; }
     public LocalDate getDepartureDate() { return departureDate; }

@@ -17,10 +17,13 @@ public class TripController {
 
     private final TripService tripService;
     private final TripWeatherService weatherService;
+    private final com.weatherwise.trip.service.TripFullSummaryService fullSummaryService;
 
-    public TripController(TripService tripService, TripWeatherService weatherService) {
+    public TripController(TripService tripService, TripWeatherService weatherService,
+                          com.weatherwise.trip.service.TripFullSummaryService fullSummaryService) {
         this.tripService = tripService;
         this.weatherService = weatherService;
+        this.fullSummaryService = fullSummaryService;
     }
 
     @PostMapping
@@ -35,8 +38,19 @@ public class TripController {
     }
 
     @GetMapping("/{id}")
-    public TripDetailResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+    public TripResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
         return tripService.findById(jwt.getSubject(), id);
+    }
+
+    @GetMapping("/{id}/summary")
+    public TripSummaryResponse summary(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        return weatherService.summary(jwt.getSubject(), id, jwt.getTokenValue());
+    }
+
+    @GetMapping("/{id}/full-summary")
+    public com.weatherwise.trip.dto.TripFullSummaryResponse fullSummary(@AuthenticationPrincipal Jwt jwt,
+                                                                       @PathVariable Long id) {
+        return fullSummaryService.fullSummary(jwt.getSubject(), id, jwt.getTokenValue());
     }
 
     @PutMapping("/{id}")

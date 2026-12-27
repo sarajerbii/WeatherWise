@@ -84,6 +84,7 @@ public class TripStopService {
     }
 
     private void apply(TripStop s, StopRequest r) {
+        s.setCityId(r.cityId());
         s.setCityName(r.cityName());
         s.setCountry(r.country());
         s.setArrivalDate(r.arrivalDate());

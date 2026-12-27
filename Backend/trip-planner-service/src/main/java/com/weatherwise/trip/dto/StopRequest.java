@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
 public record StopRequest(
+        Long cityId,
         @NotBlank @Size(max = 100) String cityName,
         @Size(max = 100) String country,
         @NotNull LocalDate arrivalDate,
