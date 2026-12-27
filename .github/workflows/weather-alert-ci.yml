@@ -1,0 +1,42 @@
+name: CI - Weather Alert Service
+
+on:
+  push:
+    paths:
+      - "Backend/weather-alert-service/**"
+      - ".github/workflows/weather-alert-ci.yml"
+  pull_request:
+    paths:
+      - "Backend/weather-alert-service/**"
+      - ".github/workflows/weather-alert-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: Build & Unit Tests (Java 17 / Maven)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Backend/weather-alert-service
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: "temurin"
+          cache: "maven"
+          cache-dependency-path: Backend/weather-alert-service/pom.xml
+
+      - name: Run Maven tests
+        run: mvn -B test
+
+      - name: Package JAR
+        run: mvn -B -DskipTests package
+
+      - name: Verify Docker image build (if Dockerfile present)
+        if: ${{ hashFiles('Backend/weather-alert-service/Dockerfile') != '' }}
+        run: docker build -t weatherwise/weather-alert-service:ci .
