@@ -4,6 +4,20 @@ server:
 spring:
   application:
     name: air-quality-service
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/weatherwise
+      client:
+        registration:
+          keycloak:
+            client-id: weatherwise-services
+            client-secret: ${KEYCLOAK_CLIENT_SECRET:pAfYKJxOrLH19DvyvGqY5dAYxPtKZaF1}
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak:
+            token-uri: http://localhost:8180/realms/weatherwise/protocol/openid-connect/token
   data:
     mongodb:
       uri: mongodb://localhost:27017/air_quality_db?serverSelectionTimeoutMS=2000
