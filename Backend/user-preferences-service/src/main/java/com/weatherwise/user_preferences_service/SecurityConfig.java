@@ -19,6 +19,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Actuator (santé pour Eureka) et page d'erreur
                         .requestMatchers("/actuator/**", "/error").permitAll()
+                        // Documentation OpenAPI, lue par la Gateway
+                        .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll()
                         // Guide Keycloak de l'équipe : /api/preferences/** exige le rôle USER
                         // (les rôles ADMIN et les comptes de service du realm incluent USER)
                         .requestMatchers("/api/preferences/**").hasRole("USER")
