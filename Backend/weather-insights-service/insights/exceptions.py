@@ -1,4 +1,13 @@
+from http import HTTPStatus
+
 from rest_framework.views import exception_handler
+
+
+def as_problem(data):
+    """Ajoute `title` et `detail` (Problem Details, RFC 9457), comme les services Java ; `error` et `errors` sont conservés."""
+    errors = data.get("errors") or {}
+    detail = data.get("error") or ", ".join(f"{field} : {message}" for field, message in errors.items())
+    return {"title": HTTPStatus(data["status"]).phrase, "detail": detail, **data}
 
 
 def _flatten(value):
@@ -33,4 +42,6 @@ def api_exception_handler(exc, context):
     else:
         detail = data.get("detail") if isinstance(data, dict) else data
         response.data = {"status": response.status_code, "error": str(detail)}
+    response.data = as_problem(response.data)
+    response.content_type = "application/problem+json"
     return response

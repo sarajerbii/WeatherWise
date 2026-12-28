@@ -41,8 +41,8 @@ def build_init_kwargs() -> dict:
         "vip_adr": name,
         "should_register": True,
         "should_discover": False,  # ce service ne rappelle aucun autre service : pas besoin du registre
-        "renewal_interval_in_secs": 30,
-        "duration_in_secs": 90,
+        "renewal_interval_in_secs": 5,
+        "duration_in_secs": 15,
         "metadata": {"language": "python", "framework": "django"},
     }
 

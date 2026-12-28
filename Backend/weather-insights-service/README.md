@@ -76,7 +76,7 @@ Pour un essai rapide sans Keycloak : `KEYCLOAK_AUTH_ENABLED=false` dans `.env`.
 $env:INSIGHTS_TOKEN="<jeton ADMIN>"
 python tools\crud_smoke_test.py http://localhost:8000
 ```
-**2. Postman** : importer `WeatherInsights.postman_collection.json` et `../postman/WeatherWise-Local.postman_environment.json`, remplir `gatewaySecret` et les mots de passe dans l'environnement, puis lancer « Run collection » (27 requêtes).
+**2. Postman** : importer `WeatherInsights.postman_collection.json` et `../../Documentation/Postman/WeatherWise-Local.postman_environment.json`, remplir `gatewaySecret` et les mots de passe dans l'environnement, puis lancer « Run collection » (27 requêtes).
 
 **3. PowerShell** (exemple avec `KEYCLOAK_AUTH_ENABLED=false` ; sinon ajouter `-Headers @{ Authorization = "Bearer <jeton>" }`) :
 ```powershell

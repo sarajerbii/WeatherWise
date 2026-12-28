@@ -18,9 +18,11 @@ class KeycloakScheme(OpenApiAuthenticationExtension):
 
 
 class ErrorSerializer(serializers.Serializer):
-    """Format d'erreur commun de WeatherWise : `error`, ou `errors` (champ → message) pour une validation."""
+    """Problem Details (RFC 9457) de WeatherWise : `title`, `status`, `detail`, plus `error`, ou `errors` (champ → message) pour une validation."""
 
+    title = serializers.CharField()
     status = serializers.IntegerField()
+    detail = serializers.CharField()
     error = serializers.CharField(required=False)
     errors = serializers.DictField(child=serializers.CharField(), required=False)
 

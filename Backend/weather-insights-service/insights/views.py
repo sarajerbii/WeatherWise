@@ -7,6 +7,7 @@ from rest_framework.decorators import api_view, authentication_classes, permissi
 from rest_framework.response import Response
 
 from . import services
+from .exceptions import as_problem
 from .auth import IsAdmin, IsUser, KeycloakJWTAuthentication
 from .models import Recommendation, RecommendationRule, TripEnvironmentalInsight
 from .openapi import (
@@ -167,7 +168,8 @@ def health(request):
 
 
 def json_not_found(request, exception=None):
-    return JsonResponse({"status": 404, "error": f"Route introuvable : {request.path}"}, status=404)
+    return JsonResponse(as_problem({"status": 404, "error": f"Route introuvable : {request.path}"}),
+                        status=404, content_type="application/problem+json")
 
 
 # ----------------------------------------------------------------------------- resultats des evenements RabbitMQ
