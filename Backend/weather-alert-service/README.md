@@ -57,7 +57,7 @@ Aucun appel à `User-Preferences-Service`.
 | GET | `/api/alerts/notifications` | `USER` / `ADMIN` | 200, 401 |
 | GET | `/api/alerts/admin/all` | `ADMIN` | 200, 401, 403 |
 | POST | `/api/alerts/evaluate` | `ADMIN` | 200, 400, 401, 403 |
-| GET | `/api/alerts/internal/active?city=...` | Public (interne `Trip-Planner`) | 200, 400 |
+| GET | `/api/alerts/internal/active?city=...` | `USER` / `ADMIN` (jeton transmis par `Trip-Planner`) | 200, 400, 401 |
 
 Swagger : http://localhost:8083/swagger-ui.html · Santé : http://localhost:8083/actuator/health
 

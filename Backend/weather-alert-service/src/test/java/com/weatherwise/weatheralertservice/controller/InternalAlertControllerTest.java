@@ -1,5 +1,8 @@
 package com.weatherwise.weatheralertservice.controller;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import com.weatherwise.weatheralertservice.config.SecurityConfig;
 import com.weatherwise.weatheralertservice.dto.InternalActiveAlertResponse;
 import com.weatherwise.weatheralertservice.enums.Severity;
@@ -35,14 +38,14 @@ class InternalAlertControllerTest {
     private JwtDecoder jwtDecoder;
 
     @Test
-    void activeAlertsForCity_worksWithoutJwtAndReturnsExpectedFields() throws Exception {
+    void activeAlertsForCity_withUserJwtReturnsExpectedFields() throws Exception {
         LocalDateTime expires = LocalDateTime.of(2026, 12, 10, 12, 0);
         when(queryService.findActiveForCity("Tunis")).thenReturn(List.of(
                 new InternalActiveAlertResponse(
                         WeatherParameter.TEMPERATURE, Severity.WARNING, 38.5, 35.0, expires)
         ));
 
-        mockMvc.perform(get("/api/alerts/internal/active").param("city", "Tunis"))
+        mockMvc.perform(get("/api/alerts/internal/active").param("city", "Tunis").with(user()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].parameter").value("TEMPERATURE"))
                 .andExpect(jsonPath("$[0].severity").value("WARNING"))
@@ -56,8 +59,18 @@ class InternalAlertControllerTest {
         when(queryService.findActiveForCity("  "))
                 .thenThrow(new IllegalArgumentException("Query parameter 'city' must not be blank"));
 
-        mockMvc.perform(get("/api/alerts/internal/active").param("city", "  "))
+        mockMvc.perform(get("/api/alerts/internal/active").param("city", "  ").with(user()))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("Query parameter 'city' must not be blank"));
+                .andExpect(jsonPath("$.detail").value("Query parameter 'city' must not be blank"));
+    }
+
+    @Test
+    void activeAlertsForCity_withoutJwtReturns401() throws Exception {
+        mockMvc.perform(get("/api/alerts/internal/active").param("city", "Tunis"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    private static RequestPostProcessor user() {
+        return jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"));
     }
 }

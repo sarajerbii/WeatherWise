@@ -17,9 +17,8 @@ import java.util.Map;
 /**
  * Weather-Alert-Service (Spring Boot 3.4) = serveur de ressources OAuth2 (Keycloak).
  *
- *   /api/alerts/internal/**                      : ouvert (Trip-Planner-Service, Option A temporaire)
  *   /api/alerts/admin/** et /api/alerts/evaluate : ADMIN
- *   le reste de /api/alerts/**                   : USER ou ADMIN
+ *   le reste de /api/alerts/**                   : USER ou ADMIN (y compris /internal : Trip-Planner transmet le jeton)
  */
 @Configuration
 @EnableMethodSecurity
@@ -32,12 +31,9 @@ public class SecurityConfig {
                 .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
+                        .requestMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus", "/error").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/h2-console/**").permitAll()
-                        // Option A : laisse Trip-Planner appeler /api/alerts/internal/active sans JWT pour le moment.
-                        // Pour activer la securite stricte plus tard, supprimer simplement cette ligne.
-                        .requestMatchers("/api/alerts/internal/**").permitAll()
                         .requestMatchers("/api/alerts/admin/**", "/api/alerts/evaluate").hasRole("ADMIN")
                         .requestMatchers("/api/alerts/**").hasAnyRole("USER", "ADMIN")
                         .anyRequest().authenticated())
