@@ -1,0 +1,30 @@
+# Prometheus lit les métriques de chaque service toutes les 10 secondes (réseau Docker interne).
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: weatherwise
+    metrics_path: /actuator/prometheus
+    # dns_sd : toutes les instances sont suivies après « docker compose up --scale »
+    dns_sd_configs:
+      - { names: [api-gateway], type: A, port: 8088, refresh_interval: 10s }
+      - { names: [weather-data-service], type: A, port: 8081, refresh_interval: 10s }
+      - { names: [weather-alert-service], type: A, port: 8083, refresh_interval: 10s }
+      - { names: [city-favorites-service], type: A, port: 8084, refresh_interval: 10s }
+      - { names: [user-preferences-service], type: A, port: 8085, refresh_interval: 10s }
+      - { names: [trip-planner-service], type: A, port: 8086, refresh_interval: 10s }
+      - { names: [air-quality-service], type: A, port: 8087, refresh_interval: 10s }
+      - { names: [weather-insights-service], type: A, port: 8000, refresh_interval: 10s }
+      - { names: [eureka], type: A, port: 8761, refresh_interval: 10s }
+    relabel_configs:
+      - source_labels: [__meta_dns_name]
+        target_label: service
+
+  - job_name: rabbitmq
+    static_configs:
+      - targets: [rabbitmq:15692]
+        labels: { service: rabbitmq }

@@ -12,6 +12,9 @@ x-spring-env: &spring-env
   EUREKA_CLIENT_REGISTRYFETCHINTERVALSECONDS: 5
   EUREKA_CLIENT_INSTANCEINFOREPLICATIONINTERVALSECONDS: 5
   SPRING_CLOUD_LOADBALANCER_CACHE_TTL: 5s
+  # Un service arrêté brutalement quitte l'annuaire après 15 s sans signe de vie (90 s par défaut)
+  EUREKA_INSTANCE_LEASERENEWALINTERVALINSECONDS: 5
+  EUREKA_INSTANCE_LEASEEXPIRATIONDURATIONINSECONDS: 15
   SPRING_RABBITMQ_HOST: rabbitmq
   SPRING_RABBITMQ_USERNAME: weatherwise
   SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?à définir dans .env}
@@ -27,6 +30,7 @@ x-health: &health
 
 x-restart: &restart
   restart: unless-stopped
+  stop_grace_period: 30s # laisse le temps de quitter Eureka et de fermer les connexions
 
 services:
   # ================== Infrastructure ==================
@@ -128,6 +132,9 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: -Xmx256m
       EUREKA_SERVER_RESPONSECACHEUPDATEINTERVALMS: 3000
+      EUREKA_SERVER_EVICTIONINTERVALTIMERINMS: 5000
+      # Mode protection coupé : avec une seule instance par service, il garderait les services arrêtés
+      EUREKA_SERVER_ENABLESELFPRESERVATION: "false"
     ports:
       - "127.0.0.1:${EUREKA_PORT:-8761}:8761"
     healthcheck:
@@ -242,7 +249,7 @@ services:
       rabbitmq: { condition: service_healthy }
     healthcheck:
       <<: *health
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8086/v3/api-docs"]
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8086/actuator/health"]
 
   weather-insights-service: # Django + Gunicorn
     <<: *restart
@@ -309,7 +316,42 @@ services:
     depends_on:
       api-gateway: { condition: service_healthy }
 
+  # ================== Monitoring ==================
+  prometheus:
+    <<: *restart
+    image: prom/prometheus:v3.5.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d"]
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./docker/prometheus:/etc/prometheus:ro
+      - prometheus_data:/prometheus
+    healthcheck:
+      <<: *health
+      start_period: 10s
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:9090/-/ready"]
+
+  grafana: # tableau de bord « WeatherWise - Vue d'ensemble » déjà installé
+    <<: *restart
+    image: grafana/grafana:12.1.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?à définir dans .env}
+      GF_USERS_DEFAULT_LANGUAGE: fr-FR
+      GF_AUTH_ANONYMOUS_ENABLED: "true" # lecture seule sans connexion ; port ouvert sur ce PC seulement
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/weatherwise.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      prometheus: { condition: service_healthy }
+
 volumes:
+  prometheus_data:
+  grafana_data:
   mysql_data:
   postgres_data:
   mongo_data:

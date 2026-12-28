@@ -1,10 +1,10 @@
 # Lancer WeatherWise avec Docker
 
-Une seule commande démarre tout : les 7 microservices, la Gateway, Eureka, le front, Keycloak, RabbitMQ et les bases.
+Une seule commande démarre tout : les 7 microservices, la Gateway, Eureka, le front, Keycloak, RabbitMQ, les bases, Prometheus et Grafana.
 Il ne faut installer que **Docker Desktop** (ni Java, ni Node, ni MySQL).
 
 ## 1. Avant de commencer
-- Ouvrir Docker Desktop et attendre « Engine running » (environ 6 Go de mémoire libre conseillés).
+- Ouvrir Docker Desktop et attendre « Engine running » (environ 7 Go de mémoire libre conseillés).
 - Arrêter les services lancés dans IntelliJ, `ng serve` et le Keycloak local : ils utilisent les mêmes ports.
   MySQL, PostgreSQL, MongoDB et RabbitMQ installés sur le PC peuvent rester ouverts.
 - Sur un nouveau PC : copier `.env.example` en `.env` et remplacer chaque `a-changer`
@@ -27,6 +27,9 @@ Quand la commande rend la main, tout est prêt (compter 1 min 30). Si une page a
 | Keycloak | http://localhost:8180 | `admin` |
 | RabbitMQ | http://localhost:15673 | `weatherwise` |
 | E-mails d'alerte | http://localhost:8025 | aucun |
+| Swagger des 7 services | http://localhost:8088/swagger-ui.html | jeton Keycloak |
+| Grafana | http://localhost:3000 | aucun (lecture), `admin` pour modifier |
+| Prometheus | http://localhost:9090 | aucun |
 
 Les mots de passe sont dans `.env`. Les bases et les microservices ne sont pas ouverts sur le PC : tout passe par la Gateway.
 
@@ -34,7 +37,21 @@ Pour Postman : le secret du client `gateway` est dans la console Keycloak (realm
 Si un port est déjà pris, changer sa valeur à la fin de `.env`, puis relancer la commande de démarrage.
 Pour le port du front ou de Keycloak, faire ce changement avant le premier démarrage.
 
+Si votre `.env` date d'avant le monitoring, ajouter `GRAFANA_ADMIN_PASSWORD=...` (sinon Compose refuse de démarrer).
+
 ## 4. Commandes utiles
+```powershell
+.\tools\check-stack.ps1
+```
+Vérifie Eureka, Swagger, 401 sans jeton, 200 et 403.
+```powershell
+.\tools\get-token.ps1 | Set-Clipboard
+```
+Copie un jeton USER, à coller dans « Authorize » de Swagger (`-Admin` pour le rôle ADMIN). Il expire après 5 minutes.
+```powershell
+docker compose up -d --scale weather-data-service=2 --no-recreate
+```
+Lance une deuxième instance : Eureka affiche les deux et la Gateway répartit les appels.
 ```powershell
 docker compose ps
 ```

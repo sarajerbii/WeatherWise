@@ -1,0 +1,16 @@
+groups:
+  - name: weatherwise
+    rules:
+      - alert: ServiceIndisponible
+        # service attendu qui ne répond plus à la collecte des métriques
+        expr: up{job=~"weatherwise|rabbitmq"} == 0
+        for: 30s
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.service }} ne répond plus"
+      - alert: ErreursServeur
+        expr: sum by (service) (rate(http_server_requests_seconds_count{status=~"5.."}[2m])) > 0.1
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.service }} renvoie des erreurs 5xx"
