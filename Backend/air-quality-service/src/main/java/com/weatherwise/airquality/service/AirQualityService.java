@@ -47,6 +47,7 @@ public class AirQualityService {
 
     public AirQualityObservation create(AirQualityObservation observation) {
         observation.setId(null);
+        completerCategorie(observation.getAirQualityIndex());
         AirQualityObservation saved = repository.save(observation);
         publierMesure(saved);           // ASYNCHRONE : Trip-Planner, puis alerte si l'air est mauvais
         return saved;
@@ -84,7 +85,11 @@ public class AirQualityService {
     public AirQualityObservation update(String id, AirQualityObservation newData) {
         AirQualityObservation existing = getById(id);
 
+        completerCategorie(newData.getAirQualityIndex());
         existing.setCityId(newData.getCityId());
+        if (newData.getCityName() != null) {
+            existing.setCityName(newData.getCityName());
+        }
         existing.setObservedAt(newData.getObservedAt());
         existing.setSource(newData.getSource());
         existing.setPollenLevel(newData.getPollenLevel());
@@ -210,6 +215,13 @@ public class AirQualityService {
         JsonNode value = current.get(field);
         if (value != null && !value.isNull()) {
             list.add(new Pollutant(type, value.asDouble(), "µg/m³"));
+        }
+    }
+
+    // Règle métier : sans catégorie fournie, elle est déduite de la valeur de l'AQI
+    private void completerCategorie(AirQualityIndex index) {
+        if (index != null && index.getAqiValue() != null && index.getCategory() == null) {
+            index.setCategory(getCategory(index.getAqiValue()));
         }
     }
 

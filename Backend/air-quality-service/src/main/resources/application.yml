@@ -2,6 +2,9 @@ server:
   port: 8087
 
 spring:
+  mvc:
+    problemdetails:
+      enabled: true
   application:
     name: air-quality-service
   security:
@@ -56,7 +59,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,loggers
+        include: health,info,metrics,prometheus,loggers
   endpoint:
     health:
       show-details: always
@@ -81,3 +84,6 @@ app:
       enabled: true
       initial-delay-ms: 60000
       fixed-delay-ms: 1800000
+
+springdoc:
+  override-with-generic-response: false
