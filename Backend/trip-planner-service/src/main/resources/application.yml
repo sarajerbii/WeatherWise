@@ -2,6 +2,9 @@ server:
   port: 8086
 
 spring:
+  mvc:
+    problemdetails:
+      enabled: true
   application:
     name: trip-planner-service
   # Profil dev: utilise DevSecurityConfig (autorise toutes les requêtes
@@ -76,7 +79,14 @@ weatherwise:
     rain-prob-moderate: 70
     rain-amount-high: 20
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+
 springdoc:
+  override-with-generic-response: false
   api-docs:
     path: /v3/api-docs
   swagger-ui:
