@@ -18,9 +18,10 @@ class GatewayApplicationTests {
 
     @Test
     void contextLoads() {
-        assertThat(gatewayMvcProperties.getRoutes()).hasSize(7);
+        assertThat(gatewayMvcProperties.getRoutes()).hasSize(14);
         assertThat(gatewayMvcProperties.getRoutes())
                 .extracting(RouteProperties::getId)
+                .filteredOn(id -> !id.endsWith("-docs"))
                 .containsExactly(
                         "weather-data-service",
                         "air-quality-service",
@@ -31,7 +32,6 @@ class GatewayApplicationTests {
                         "weather-insights-service"
                 );
         assertThat(gatewayMvcProperties.getRoutes())
-                .filteredOn(r -> !"weather-insights-service".equals(r.getId()))
                 .allSatisfy(route -> assertThat(route.getUri().toString()).startsWith("lb://"));
     }
 
