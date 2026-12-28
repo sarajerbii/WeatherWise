@@ -1,5 +1,8 @@
 package tn.esprit.weatherdataservice.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.time.Instant;
 import java.util.Map;
@@ -15,6 +18,7 @@ import tn.esprit.weatherdataservice.event.FavoriteAddedEvent;
 import tn.esprit.weatherdataservice.service.WeatherCacheService;
 
 /** Actualise la météo et les prévisions d'une ville à la demande du frontend (même traitement que favorite.added). */
+@Tag(name = "Actualisation", description = "Mise à jour depuis Open-Meteo")
 @RestController
 @RequestMapping("/api/weather")
 public class RefreshController {
@@ -27,6 +31,11 @@ public class RefreshController {
         this.cacheService = cacheService;
     }
 
+    @Operation(summary = "Actualiser la météo et les prévisions d'une ville")
+    @ApiResponse(responseCode = "200", description = "Succès")
+    @ApiResponse(responseCode = "400", description = "Données ou paramètres invalides")
+    @ApiResponse(responseCode = "404", description = "Ressource introuvable")
+    @ApiResponse(responseCode = "503", description = "Service appelé indisponible")
     @PostMapping("/refresh")
     public Map<String, Object> refresh(@Valid @RequestBody RefreshRequest request) {
         CityDto city = cityClient.findById(request.cityId());

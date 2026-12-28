@@ -30,7 +30,9 @@ public class SecurityConfig {
 
         http.csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/health/**", "/actuator/info", "/error").permitAll()
+                        .requestMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus", "/error").permitAll()
+                        // Documentation OpenAPI, lue par la Gateway
+                        .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll()
                         // Lecture : tout utilisateur connecté avec le rôle USER ou ADMIN
                         .requestMatchers(HttpMethod.GET, "/api/weather/**").hasAnyRole("USER", "ADMIN")
                         // Rafraîchissement du cache depuis le front
