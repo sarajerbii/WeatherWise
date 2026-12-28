@@ -2,27 +2,62 @@
 
 **Plateforme intelligente de suivi météorologique** — architecture microservices (Java / Spring Boot, Keycloak, Django, Angular).
 
-> Projet final AWD — Séance 4 : conception et organisation du dépôt (projet en cours de développement).
+> Mini-projet « Applications Web Distribuées » — version finale (validation 2).
 
 ---
 
 ##  Équipe
 
-| Membre | Nom | Microservice |
+| Membre | Microservice | Base |
 |---|---|---|
-| 1 | _Khawla Najai_ | Weather-Data-Service |
-| 2 | _Nadine Rahal_ | Forecast-Service |
-| 3 | _Sara Jerbi_ | Weather-Alert-Service |
-| 4 | _Ghassen Denguir_ | User-Preferences-Service |
-| 5 | _Aziz Sakouhi_ | City & Favorites-Service |
-| 6 | _Wissem Rezgui_ | Trip-Planner-Service |
-| Tous | Équipe | Keycloak (configuration) + Weather-Insights-Service (Django) |
+| _Nadine Rahal_ | Weather-Data-Service (observations et prévisions) | MongoDB |
+| _Khawla Najai_ | Air-Quality-Service | MongoDB |
+| _Sara Jerbi_ | Weather-Alert-Service | PostgreSQL |
+| _Ghassen Denguir_ | User-Preferences-Service | MySQL |
+| _Aziz Sakouhi_ | City & Favorites-Service | MySQL |
+| _Wissem Rezgui_ | Trip-Planner-Service | PostgreSQL |
+| Équipe | Weather-Insights-Service (partagé, Django), Gateway, Eureka, Keycloak, RabbitMQ, Docker, front | MySQL |
+
+---
+
+##  Lancement
+
+Il faut seulement **Docker Desktop** (environ 7 Go de mémoire libre). Guide détaillé : [`Backend/DOCKER.md`](Backend/DOCKER.md).
+
+1. Copier `Backend/.env.example` en `Backend/.env` et remplacer chaque `a-changer`.
+2. Depuis `Backend` :
+
+```powershell
+docker compose up -d --build --wait
+```
+
+3. Vérifier Eureka, Swagger, 401, 200 et 403 en une commande :
+
+```powershell
+.\tools\check-stack.ps1
+```
+
+### Adresses
+
+| Quoi | Adresse | Compte |
+|---|---|---|
+| Application | http://localhost:4200 | `demo-user` (USER) ou `demo-admin` (ADMIN) |
+| API Gateway | http://localhost:8088 | jeton Keycloak |
+| Documentation des 7 API (Swagger) | http://localhost:8088/swagger-ui.html | jeton : `.\tools\get-token.ps1` |
+| Eureka | http://localhost:8761 | aucun |
+| Keycloak | http://localhost:8180 | `admin` |
+| RabbitMQ | http://localhost:15673 | `weatherwise` |
+| E-mails d'alerte (Mailpit) | http://localhost:8025 | aucun |
+| Grafana | http://localhost:3000 | aucun (lecture), `admin` pour modifier |
+| Prometheus | http://localhost:9090 | aucun |
+
+Les mots de passe des comptes de test sont ceux de `Backend/.env` (`DEMO_USER_PASSWORD`, `DEMO_ADMIN_PASSWORD`…) : aucun n'est publié dans le dépôt.
 
 ---
 
 ##  Idée et problématique
 
-WeatherWise est une application web de suivi météo : météo actuelle, prévisions, villes favorites, préférences, alertes par e-mail, planification de voyages et recommandations. L'authentification est confiée à **Keycloak**, et un service commun **Django** calcule un indice de confort et produit des recommandations.
+WeatherWise est une application web de suivi météo : météo actuelle, prévisions, qualité de l'air, villes favorites, préférences, alertes par e-mail, planification de voyages et recommandations. L'authentification est confiée à **Keycloak**, et un service commun **Django** calcule un indice de confort et produit des recommandations.
 
 **Problématique :** comment concevoir une plateforme météo modulaire, personnalisée, capable de détecter les risques et d'aider à planifier ses déplacements, tout en garantissant l'indépendance des services et la sécurité des accès ?
 
@@ -30,6 +65,7 @@ WeatherWise est une application web de suivi météo : météo actuelle, prévis
 
 - Inscription, authentification et autorisations centralisées (Keycloak, rôles USER / ADMIN)
 - Météo actuelle et prévisions horaires / journalières
+- Qualité de l'air (indice AQI, polluants, historique)
 - Recherche de villes et gestion des favoris
 - Règles d'alerte (seuils) et notifications par e-mail avec historique
 - Préférences utilisateur (unités, langue, notifications)
@@ -40,37 +76,42 @@ WeatherWise est une application web de suivi météo : météo actuelle, prévis
 
 ##  Architecture
 
-Le frontend Angular obtient un jeton JWT auprès de **Keycloak**, puis envoie ses requêtes à **Spring Cloud Gateway**, qui valide le jeton et route vers les services. Chaque microservice possède sa **propre base MySQL** ; les échanges se font en **REST/JSON**. Le Weather-Alert-Service envoie les e-mails directement via SMTP.
+Le front Angular obtient un jeton JWT auprès de **Keycloak**, puis envoie toutes ses requêtes à **Spring Cloud Gateway**, qui valide le jeton et trouve le service dans **Eureka** (routes `lb://`). Chaque microservice a **sa propre base**. Les services se parlent en synchrone avec **OpenFeign** et en asynchrone avec **RabbitMQ**.
 
- Diagrammes : [`Documentation/Diagrams/`](Documentation/Diagrams/)
+![Architecture finale](Documentation/Diagrams/Architecture_finale_logique.png)
+
+Autres diagrammes et séquences : [`Documentation/Diagrams/`](Documentation/Diagrams/)
 
 ### Microservices
 
-| Service | Techno | Base | Port | Responsabilité |
-|---|---|---|---|---|
-| Weather-Data-Service | Spring Boot | weather_db | 8081 | Données météo actuelles et historique, cache |
-| Forecast-Service | Spring Boot | forecast_db | 8082 | Prévisions horaires / journalières |
-| Weather-Alert-Service | Spring Boot | alert_db | 8083 | Règles, alertes, notifications e-mail (SMTP) |
-| City & Favorites-Service | Spring Boot | location_db | 8084 | Recherche de villes, favoris |
-| User-Preferences-Service | Spring Boot + Spring Security | preferences_db | 8085 | Préférences utilisateur |
-| Trip-Planner-Service | Spring Boot | planner_db | 8086 | Voyages et étapes, risque météo par étape |
-| Weather-Insights-Service | Django + DRF (Gunicorn) | insights_db | 8000 | Indice de confort, niveau de risque, recommandations |
-| API Gateway | Spring Cloud Gateway | — | 8080 | Point d'entrée unique, validation des JWT |
-| Keycloak | Keycloak (realm `weatherwise`) | keycloak_db | 8180 | Comptes, rôles, OAuth2 / OpenID Connect |
+Les ports des services et des bases sont internes au réseau Docker : de l'extérieur, tout passe par la Gateway.
 
-Les ports sont indicatifs. Eureka (8761) et Config Server (8888) sont optionnels.
+| Service | Techno | Base | Port | Route de la Gateway | Rôle requis |
+|---|---|---|---|---|---|
+| Weather-Data | Spring Boot | weather_db (MongoDB) | 8081 | `/api/weather/**` | USER ; écriture ADMIN |
+| Air-Quality | Spring Boot | air_quality_db (MongoDB) | 8087 | `/api/air-quality/**` | USER ; écriture ADMIN |
+| Weather-Alert | Spring Boot | alert_db (PostgreSQL) | 8083 | `/api/alerts/**` | USER ; `/admin` et `/evaluate` ADMIN |
+| City & Favorites | Spring Boot | location_db (MySQL) | 8084 | `/api/cities/**` | USER |
+| User-Preferences | Spring Boot | preferences_db (MySQL) | 8085 | `/api/preferences/**` | USER |
+| Trip-Planner | Spring Boot | planner_db (PostgreSQL) | 8086 | `/api/trips/**` | USER |
+| Weather-Insights (partagé) | Django + Gunicorn | insights_db (MySQL) | 8000 | `/api/insights/**` | USER ; règles ADMIN |
 
-### Routes exposées par la passerelle
+### Communication entre microservices
 
-| Route | Service cible | Rôle requis |
-|---|---|---|
-| `/api/weather/**` | Weather-Data-Service | USER |
-| `/api/forecast/**` | Forecast-Service | USER |
-| `/api/alerts/**` | Weather-Alert-Service | USER (ADMIN pour la supervision) |
-| `/api/cities/**` | City & Favorites-Service | USER |
-| `/api/preferences/**` | User-Preferences-Service | USER |
-| `/api/trips/**` | Trip-Planner-Service | USER |
-| `/api/insights/**` | Weather-Insights-Service | USER (ADMIN pour les règles) |
+| Type | Qui appelle | Vers | Si le service est arrêté |
+|---|---|---|---|
+| OpenFeign | Trip-Planner | City, Weather-Data, Alert, Air-Quality, Insights | résumé partiel, section marquée `UNAVAILABLE` |
+| OpenFeign | Weather-Alert | Weather-Data, Air-Quality | disjoncteur Resilience4j + repli |
+| OpenFeign | User-Preferences, Weather-Data | City & Favorites | 503 avec message |
+| OpenFeign | Air-Quality | City & Favorites | dernière mesure connue, sinon 502 |
+| OpenFeign | City & Favorites | Weather-Data | favoris renvoyés sans météo |
+| RabbitMQ | 8 types de messages | voir [Postman](Documentation/Postman/README.md) | message gardé dans la file |
+
+La Gateway répond **503** si un service est arrêté. Toutes les erreurs métier suivent le format **Problem Details** (`title`, `status`, `detail`).
+
+### Microservice partagé
+
+Weather-Insights calcule l'indice de confort, le niveau de risque et les recommandations à partir de règles modifiables par l'administrateur. Il est écrit en **Django** pour montrer qu'un service d'une autre technologie s'intègre à la même architecture : il s'enregistre dans Eureka, valide les jetons Keycloak, consomme RabbitMQ, et il est utilisé par Trip-Planner et par le front.
 
 ### Sécurité
 
@@ -80,9 +121,21 @@ Les ports sont indicatifs. Eureka (8761) et Config Server (8888) sont optionnels
 4. La passerelle valide la signature et la durée du jeton (JWKS).
 5. Chaque microservice contrôle le rôle (USER / ADMIN) et utilise l'identifiant `sub` du jeton.
 
-### Technologies
+##  Valeur ajoutée
 
-Java · Spring Boot · Spring Data JPA · Spring Security (resource server) · Keycloak · Spring Cloud Gateway · MySQL · Django REST Framework · Angular · Spring Mail / MailHog · Swagger / OpenAPI · Docker Compose · GitHub
+- **Monitoring** : Prometheus lit les métriques de tous les services, Grafana les affiche dans un tableau déjà installé ; deux règles d'alerte (service arrêté, erreurs 5xx).
+
+##  Écarts par rapport à la validation 1
+
+| Prévu | Réalisé | Raison |
+|---|---|---|
+| Forecast-Service séparé (8082) | Prévisions intégrées à Weather-Data | Même source (Open-Meteo) et mêmes villes : un appel et une base de moins |
+| — | Nouveau service Air-Quality | Domaine distinct, avec ses propres données et alertes |
+| Une base MySQL par service | MongoDB, PostgreSQL et MySQL | Mesures en documents (MongoDB), données relationnelles en SQL |
+| Échanges REST seulement | REST + RabbitMQ | Un service arrêté ne bloque plus les autres |
+| Eureka optionnel | Eureka utilisé par tous les services | Nécessaire aux routes `lb://` et à OpenFeign |
+| Config Server optionnel | Non retenu | Les variables d'environnement de Compose suffisent |
+| Gateway sur 8080 | Gateway sur 8088 | Port 8080 souvent déjà pris |
 
 ---
 
@@ -91,23 +144,21 @@ Java · Spring Boot · Spring Data JPA · Spring Security (resource server) · K
 ```
 WeatherWise/
 ├── Backend/
-│   ├── weather-data-service/
-│   ├── forecast-service/
-│   ├── weather-alert-service/
-│   ├── city-favorites-service/
-│   ├── user-preferences-service/
-│   ├── trip-planner-service/
+│   ├── docker-compose.yml          lance tout
+│   ├── .env.example                modèle des mots de passe
+│   ├── ApiGateway/   eureka/
+│   ├── weather-data-service/       air-quality-service/
+│   ├── weather-alert-service/      city-favorites-service/
+│   ├── user-preferences-service/   trip-planner-service/
 │   ├── weather-insights-service/   (Django)
-│   ├── api-gateway/
-│   ├── keycloak/                   (export du realm, sans secrets)
-│   ├── eureka-server/              (si retenu)
-│   ├── config-server/              (si retenu)
-│   └── docker-compose.yml
-├── Frontend/
-├── Documentation/
-│   ├── Presentation/
-│   └── Diagrams/
-└── README.md
+│   ├── docker/                     realm, scripts SQL, Prometheus, Grafana
+│   └── tools/                      get-token.ps1, check-stack.ps1
+├── Frontend/Frontend/              Angular
+└── Documentation/
+    ├── Diagrams/                   architecture et séquences
+    ├── Keycloak/                   export du realm
+    ├── Postman/                    collection de tests
+    └── Presentation/               support de soutenance
 ```
 
 ---
@@ -122,45 +173,9 @@ Workflow : `feature/*` → Pull Request → `develop` (relecture + tests) → `m
 
 Règles : issues pour les tâches importantes, endpoints et JSON définis avant intégration, commits explicites, aucun secret publié (mots de passe, clés API, secrets Keycloak, identifiants SMTP), fichier `.env.example` fourni.
 
-**Suivi :** _lien Trello / Jira / GitHub Projects_ (À faire → En cours → En revue → Terminé), réunion hebdomadaire.
-
----
-
-##  Planning prévisionnel (4 semaines)
-
-| Période | Travaux prévus |
-|---|---|
-| Semaine 1 | Architecture, contrats REST, diagrammes UML, installation de Keycloak, dépôt GitHub |
-| Semaine 2 | Microservices Java : entités, repositories, services, contrôleurs, tests |
-| Semaine 3 | Service Django, intégration Keycloak, notifications, passerelle, premières pages frontend |
-| Semaine 4 | Tests d'intégration, Docker Compose, documentation, démonstration |
-
-Parcours prioritaire : s'authentifier → consulter la météo → afficher les prévisions → configurer une alerte → recevoir un e-mail.
-
-##  Risques principaux
-
-| Risque | Solution prévue |
-|---|---|
-| Retard d'un service | Livrables intermédiaires, suivi hebdomadaire |
-| Incompatibilité entre API | Contrats REST et schémas JSON définis à l'avance |
-| Indisponibilité / quotas de l'API météo | Cache, données de test, limitation des appels |
-| Mauvaise configuration de Keycloak | Realm exporté et versionné, tests des autorisations |
-| Conflits Git | Branches dédiées, Pull Requests |
-| Difficulté de lancement global | Docker Compose, intégration progressive |
-| Échec d'envoi d'une notification | Statut enregistré dans `alert_db`, nouvelle tentative |
-
----
-
-##  Lancement
-
-_À compléter au fil du développement_ :
-
-```bash
-cd Backend
-docker compose up --build
-```
-
 ##  Documentation
 
-- Présentation séance 4 : [`Documentation/Presentation/`](Documentation/Presentation/)
-- Diagrammes : [`Documentation/Diagrams/`](Documentation/Diagrams/)
+- Support de soutenance : [`Documentation/Presentation/`](Documentation/Presentation/)
+- Diagrammes et séquences : [`Documentation/Diagrams/`](Documentation/Diagrams/)
+- Tests Postman (synchrone, asynchrone, sécurité) : [`Documentation/Postman/`](Documentation/Postman/)
+- Export du realm Keycloak : [`Documentation/Keycloak/`](Documentation/Keycloak/)

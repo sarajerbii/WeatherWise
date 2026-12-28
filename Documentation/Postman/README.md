@@ -1,9 +1,12 @@
 # Tests Postman : communication synchrone et asynchrone
 
 - `WeatherWise-Communication.postman_collection.json` : les scénarios (93 requêtes, avec vérifications automatiques).
-- `WeatherWise-Local.postman_environment.json` : les adresses et les identifiants à remplir.
+- `WeatherWise-Docker.postman_environment.json` : environnement pour la pile Docker (cas normal).
+- `WeatherWise-Local.postman_environment.json` : environnement pour des services lancés un par un sur le PC.
 
-## 1. Avant de commencer
+**Avec Docker**, la partie 1 est inutile : démarrer la pile (`Backend/DOCKER.md`), choisir l'environnement **WeatherWise - Docker**, puis remplir `gatewaySecret` (console Keycloak), `userPassword`, `adminPassword` et `rabbitPassword` (valeurs de `Backend/.env`).
+
+## 1. Avant de commencer (sans Docker)
 
 1. Démarrer MySQL, PostgreSQL, MongoDB, RabbitMQ et Keycloak.
 2. Démarrer Eureka, puis tous les microservices et la Gateway. **Attendre 1 minute** : chaque service doit voir les autres dans Eureka (sinon erreurs 503).
@@ -22,7 +25,7 @@
 ## 2. Dans Postman
 
 1. **Import** : choisir les deux fichiers.
-2. Sélectionner l'environnement **WeatherWise - Local** et remplir :
+2. Sélectionner l'environnement voulu et remplir :
    - `gatewaySecret` : Keycloak > realm `weatherwise` > Clients > `gateway` > Credentials ;
    - `userUsername` / `userPassword` : un utilisateur avec le rôle USER **sans** ADMIN ;
    - `adminUsername` / `adminPassword` : un utilisateur avec le rôle ADMIN.

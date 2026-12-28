@@ -664,7 +664,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
-                      "pm.test(\"Erreur venue de city-favorites\", () => pm.expect(pm.response.json().error).to.eql(\"Ville introuvable\"));"
+                      "pm.test(\"Erreur venue de city-favorites\", () => pm.expect(pm.response.json().detail).to.eql(\"Ville introuvable\"));"
                     ]
                   }
                 }
